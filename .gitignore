@@ -21,3 +21,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Metadatos de Windows
+*:Zone.Identifier
