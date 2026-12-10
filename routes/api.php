@@ -109,10 +109,13 @@ Route::post('aplicaciones/aprobar/{id}', [AplicacionController::class, 'aprobar'
 Route::post('aplicaciones/rechazar/{id}', [AplicacionController::class, 'rechazar']);
     });
 
+    Route::get('/usuarios', [UsuarioController::class, 'index']);
+    Route::get('usuarios/{id}', [UsuarioController::class, 'show']);
+    Route::middleware(RoleMiddleware::class)->group(function () {
+    Route::post('/usuarios', [UsuarioController::class, 'store']);
+    Route::delete('usuarios/{id}', [UsuarioController::class, 'destroy']);
+    Route::put('usuarios/{id}', [UsuarioController::class, 'update']);
+    });
 });
-Route::get('/usuarios', [UsuarioController::class, 'index']);
-Route::post('/usuarios', [UsuarioController::class, 'store']);
-Route::get('usuarios/{id}', [UsuarioController::class, 'show']);
-Route::delete('usuarios/{id}', [UsuarioController::class, 'destroy']);
-Route::put('usuarios/{id}', [UsuarioController::class, 'update']);
+
 

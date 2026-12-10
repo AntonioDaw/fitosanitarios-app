@@ -16,23 +16,31 @@ class CultivoSeeder extends Seeder
      */
     public function run()
     {
-        // Obtener todos los tipos ya existentes
+        $variedadesPorTipo = [
+            '1' => ['Camarosa', 'Albion', 'San Andreas', 'Monterey'],
+            '2' => ['Biloxi', 'Misty', 'Legacy', 'Star'],
+            '3' => ['Heritage', 'Autumn Bliss', 'Tulameen', 'Caroline'],
+            '4' => ['Chester', 'Triple Crown', 'Navaho', 'Ouachita'],
+        ];
+
         $tipos = Tipo::all();
 
-        // Asegurarnos de que hay tipos en la base de datos
         if ($tipos->isEmpty()) {
             $this->command->info('No hay tipos disponibles en la base de datos.');
             return;
         }
 
-        // Recorrer cada tipo y asociarle 3 cultivos
         foreach ($tipos as $tipo) {
-            // Crear 3 cultivos para cada tipo
-            Cultivo::factory(6)->create([
-                'tipo_id' => $tipo->id,  // Asociar cada cultivo con el tipo actual
-            ]);
+            $variedades = $variedadesPorTipo[$tipo->id] ?? [];
+
+            foreach ($variedades as $nombre) {
+                Cultivo::create([
+                    'nombre' => $nombre,
+                    'tipo_id' => $tipo->id,
+                ]);
+            }
         }
 
-        $this->command->info('Cultivos asociados correctamente a los tipos.');
+        $this->command->info('Cultivos creados con nombres personalizados y asociados a los tipos.');
     }
 }

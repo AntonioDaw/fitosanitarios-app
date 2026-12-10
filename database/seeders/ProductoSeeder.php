@@ -13,6 +13,34 @@ class ProductoSeeder extends Seeder
      */
     public function run(): void
     {
-        Producto::factory()->count(10)->create();
+        $nombresProductos = [
+            'Fertilizante Orgánico BioGrow',
+            'Insecticida Natural EcoKill',
+            'Fungicida Cobre Verde',
+            'Herbicida Selectivo AgroPlus',
+            'Abono Líquido NutriFlor',
+            'Enraizante RaízMax',
+            'Corrector de pH TerraBalance',
+            'Aminoácidos GreenForce',
+            'Compost Granulado CampoFértil',
+            'Estimulante Foliar VitaGrow',
+            'Micorrizas RootSym',
+            'Humus Líquido TierraViva',
+            'Controlador de Plagas EcoShield',
+            'Fertilizante NPK Ruramax',
+            'Bioestimulante Foliar Campestre',
+            'Regenerador de Suelo NutriSuelo',
+            'Quelatos de Hierro FePlus',
+            'Control Biológico TrichoBio',
+            'Extracto de Algas Marinas AlgaGreen',
+            'Mejorador de Sustrato Substratus',
+        ];
+
+
+        foreach ($nombresProductos as $nombre) {
+            Producto::factory()->create([
+                'nombre' => $nombre,
+            ]);
+        }
     }
 }

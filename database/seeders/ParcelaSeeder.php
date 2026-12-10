@@ -13,6 +13,28 @@ class ParcelaSeeder extends Seeder
      */
     public function run(): void
     {
-        Parcela::factory()->count(10)->create();
+        $nombresParcelas = [
+            'El Olivar',
+            'La Viña Vieja',
+            'Los Almendros',
+            'La Cañada',
+            'El Prado Alto',
+            'Las Encinas',
+            'El Campillo',
+            'La Vega Baja',
+            'El Robledal',
+            'La Dehesa',
+            'Los Pinares',
+            'El Nogal',
+            'La Higuera',
+            'Los Jarales',
+            'El Valle Seco',
+        ];
+
+        foreach ($nombresParcelas as $nombre) {
+            Parcela::factory()->create([
+                'nombre' => $nombre,
+            ]);
+        }
     }
 }
