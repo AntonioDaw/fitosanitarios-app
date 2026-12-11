@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\JWTException;
 
@@ -26,10 +27,10 @@ class AuthController extends Controller
                 'role' => Auth::guard('api')->user()->role,
             ]);
         } catch (\Throwable $e) {
+            Log::error('Error al autenticar un usuario.', ['code' => $e->getCode()]);
 
             return response()->json([
                 'error' => 'Error interno del servidor',
-                'message' => $e->getMessage(),
             ], 500);
         }
     }

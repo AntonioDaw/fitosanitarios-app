@@ -7,8 +7,11 @@ namespace App\Http\Controllers;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Traits\ApiResponser;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class UsuarioController extends Controller
@@ -23,8 +26,8 @@ class UsuarioController extends Controller
 
         $query = User::query();
 
-        if ($search) {
-            $query->where('nombre', 'like', "%{$search}%");
+        if (is_string($search) && $search !== '') {
+            $query->where('name', 'like', "%{$search}%");
         }
 
         // Validar sortDir para evitar valores inválidos
@@ -76,12 +79,16 @@ class UsuarioController extends Controller
         }
 
         // Crear usuario
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
-        ]);
+        try {
+            $user = User::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'role' => $request->role,
+            ]);
+        } catch (QueryException $exception) {
+            return $this->userWriteError($exception);
+        }
 
         return response()->json([
             'message' => 'Usuario creado correctamente.',
@@ -126,12 +133,24 @@ class UsuarioController extends Controller
             $user->password = Hash::make($request->password);
         }
 
-        $user->save();
+        try {
+            $user->save();
+        } catch (QueryException $exception) {
+            return $this->userWriteError($exception);
+        }
 
         return response()->json([
             'message' => 'Usuario actualizado correctamente.',
             'data' => $user,
         ], 200);
+    }
+
+    /** Las excepciones de escritura pueden contener el hash en los parámetros SQL. */
+    private function userWriteError(QueryException $exception): JsonResponse
+    {
+        Log::error('Error de base de datos al guardar un usuario.', ['code' => $exception->getCode()]);
+
+        return response()->json(['message' => 'No se pudo guardar el usuario.'], 500);
     }
 
 
