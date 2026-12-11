@@ -50,7 +50,7 @@ Route::get('/parcelas/{id}', [ParcelaController::class, 'show']);
 
 Route::get('/sectores', [SectorController::class, 'index']);
 Route::get('/sectores/vacios', [SectorController::class, 'sectoresSinCultivos']);
-Route::get('/sectores/tipo', [SectorController::class, 'sectoresCultivos']);
+Route::get('/sectores/tipo', [SectorController::class, 'sectoresPorTipoCultivo']);
 Route::get('/sectores/{id}', [SectorController::class, 'show']);
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('/sectores', [SectorController::class, 'store']);
@@ -58,7 +58,6 @@ Route::get('/sectores/{id}', [SectorController::class, 'show']);
         Route::delete('/sectores/{id}', [SectorController::class, 'delete']);
     });
 Route::get('/sectores/cultivos/{nombre}', [SectorController::class, 'sectoresCultivos']);
-Route::get('/sectores/tipo', [SectorController::class, 'sectoresCultivos']);
 
 Route::get('/proveedores', [ProveedorController::class, 'index']);
 Route::get('/proveedores/{id}', [ProveedorController::class, 'show']);

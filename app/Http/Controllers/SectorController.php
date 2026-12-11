@@ -23,22 +23,17 @@ class SectorController extends Controller
 
     public function sectoresPorTipoCultivo(Request $request)
     {
-        $tipoCultivoId = $request->query('tipo_id');
+        $tipoCultivoId = filter_var($request->query('tipo_id'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
 
-        if (!$tipoCultivoId) {
+        if ($tipoCultivoId === false) {
             return response()->json([
-                'error' => 'Falta el parámetro tipo_id'
+                'error' => 'El parámetro tipo_id debe ser un entero positivo.',
             ], 400);
         }
 
-        $sectores = Sector::with(['cultivos' => function ($query) use ($tipoCultivoId) {
-            $query->where('tipo_id', $tipoCultivoId);
-        }])
-            ->whereHas('cultivos', function ($query) use ($tipoCultivoId) {
-                $query->where('tipo_id', $tipoCultivoId);
-            })->get();
-
-        return response()->json($sectores);
+        return $this->sectoresCultivos($tipoCultivoId);
     }
 
 
