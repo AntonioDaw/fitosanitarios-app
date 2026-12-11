@@ -14,7 +14,7 @@ class TratamientoController extends Controller
     public function index(Request $request)
     {
         $perPage = $request->input('per_page', 10);
-        $tratamientosPaginados= Tratamiento::with(['productos','cultivos', 'tipo'])->paginate($perPage);
+        $tratamientosPaginados = Tratamiento::with(['productos', 'cultivos', 'tipo'])->orderBy('id')->paginate($perPage);
         $tratamientosResource = TratamientoResource::collection($tratamientosPaginados);
 
         return $this->paginatedResponse($tratamientosResource, $tratamientosPaginados);

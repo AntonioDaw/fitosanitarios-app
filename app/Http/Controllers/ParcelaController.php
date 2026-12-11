@@ -7,6 +7,7 @@ use App\Http\Resources\ParcelaResource;
 use App\Models\Parcela;
 use App\Traits\ApiResponser;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ParcelaController extends Controller
 {
@@ -68,20 +69,19 @@ class ParcelaController extends Controller
     {
         $validated = $request->validated();
 
-        $parcela = Parcela::create([
-            'nombre' => $validated['nombre'],
-            'numero_parcela' => $validated['numero_parcela'],
-            'area' => $validated['area'],
-        ]);
+        $parcela = DB::transaction(function () use ($validated) {
+            $parcela = Parcela::create([
+                'nombre' => $validated['nombre'],
+                'numero_parcela' => $validated['numero_parcela'],
+                'area' => $validated['area'],
+            ]);
 
-        // Crear sectores si se indicó 'n_sectores'
-        if (!empty($validated['n_sectores']) && is_numeric($validated['n_sectores'])) {
-            for ($i = 1; $i <= $validated['n_sectores']; $i++) {
-                $parcela->sectors()->create([
-                    'numero_sector' => $i,
-                ]);
+            for ($i = 1; $i <= ($validated['n_sectores'] ?? 0); $i++) {
+                $parcela->sectors()->create(['numero_sector' => $i]);
             }
-        }
+
+            return $parcela;
+        });
 
         return response()->json([
             'status' => 'success',
@@ -89,19 +89,8 @@ class ParcelaController extends Controller
         ], 201);
     }
 
-    public function update(ParcelaRequest $request, $id)
+    public function update(ParcelaRequest $request, Parcela $parcela)
     {
-        // Encontramos el parcela por su ID
-        $parcela = Parcela::find($id);
-
-        // Si no se encuentra el parcela, devolvemos un error
-        if (!$parcela) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Parcela no encontrada'
-            ], 404); // Not Found
-        }
-
         // Validamos los datos a través de ParcelaRequest
         $validated = $request->validated();
 

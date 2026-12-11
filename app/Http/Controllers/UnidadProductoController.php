@@ -62,7 +62,7 @@ class UnidadProductoController extends Controller
                 UnidadProducto::create([
                     'producto_id' => $validated['producto_id'],
                     'proveedor_id' => $validated['proveedor_id'],
-                    // Agrega más campos si necesitas
+                    'estado' => 0,
                 ]);
             }
 

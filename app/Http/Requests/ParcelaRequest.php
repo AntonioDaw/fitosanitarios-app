@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Parcela;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
@@ -21,9 +22,10 @@ class ParcelaRequest extends FormRequest
 
     public function rules(): array
     {
-        $parcelaId = $this->route('id'); // o 'id' según cómo se llama en tu ruta
+        $parcela = $this->route('parcela');
+        $parcelaId = $parcela instanceof Parcela ? $parcela->getKey() : null;
 
-        return [
+        $rules = [
             'nombre' => [
                 'required',
                 'string',
@@ -43,6 +45,12 @@ class ParcelaRequest extends FormRequest
                 'gt:0',
             ],
         ];
+
+        if ($this->isMethod('POST')) {
+            $rules['n_sectores'] = ['sometimes', 'integer', 'between:0,5'];
+        }
+
+        return $rules;
     }
 
     /**
