@@ -30,16 +30,18 @@ class AuthApiTest extends TestCase
             ->assertUnauthorized()->assertJsonMissingPath('token');
 
         $login = $this->postJson('/api/login', $credentials)->assertOk();
+        $this->assertTrue($login->baseResponse->headers->hasCacheControlDirective('no-store'));
         $headers = ['Authorization' => 'Bearer '.$login->json('token')];
         $this->assertGreaterThan(now()->timestamp, $login->json('expires_at'));
 
         $this->resetJwtGuard();
-        $this->getJson('/api/me', $headers)->assertOk()->assertExactJson([
+        $identity = $this->getJson('/api/me', $headers)->assertOk()->assertExactJson([
             'id' => $user->id,
             'name' => $user->name,
             'role' => 'admin',
             'expires_at' => $login->json('expires_at'),
         ]);
+        $this->assertTrue($identity->baseResponse->headers->hasCacheControlDirective('no-store'));
 
         $this->resetJwtGuard();
         $this->postJson('/api/logout', [], $headers)->assertOk();
