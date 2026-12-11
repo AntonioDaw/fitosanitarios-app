@@ -57,7 +57,7 @@ Route::get('/sectores/{id}', [SectorController::class, 'show']);
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('/sectores', [SectorController::class, 'store']);
         Route::put('/sectores/{sector}', [SectorController::class, 'update']);
-        Route::delete('/sectores/{id}', [SectorController::class, 'delete']);
+        Route::delete('/sectores/{sector}', [SectorController::class, 'delete']);
     });
 Route::get('/sectores/cultivos/{nombre}', [SectorController::class, 'sectoresCultivos']);
 
@@ -108,6 +108,7 @@ Route::get('aplicaciones/{id}', [AplicacionController::class, 'show']);
     Route::middleware(RoleMiddleware::class)->group(function () {
 Route::post('aplicaciones/aprobar/{id}', [AplicacionController::class, 'aprobar']);
 Route::post('aplicaciones/rechazar/{id}', [AplicacionController::class, 'rechazar']);
+        Route::delete('aplicaciones/{aplicacion}', [AplicacionController::class, 'destroy']);
     });
 
     Route::get('/usuarios', [UsuarioController::class, 'index']);

@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 
 use App\Models\Aplicacion;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 
 
@@ -104,6 +105,14 @@ class AplicacionController extends Controller
             'message'    => 'Aplicación registrada correctamente.',
             'aplicacion' => new  AplicacionResource($aplicacion),
         ], 201);
+    }
+
+    /** Elimina el registro y sus vínculos sin revertir el estado de las unidades de inventario. */
+    public function destroy(Aplicacion $aplicacion): Response
+    {
+        $aplicacion->delete();
+
+        return response()->noContent();
     }
 
     /**
