@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
 Route::middleware('auth:api')->group(function () {
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
 Route::get('/tipos/{id}', [TipoController::class, 'show']);
 Route::get('/tipos', [TipoController::class, 'index']);
     Route::middleware(RoleMiddleware::class)->group(function () {
@@ -33,9 +35,9 @@ Route::get('/listacultivos', [CultivoController::class, 'listaCultivos']);
 Route::post('/cultivos', [CultivoController::class, 'store']);
 Route::put('/cultivos/{cultivo}', [CultivoController::class, 'update']);
 Route::delete('/cultivos/{id}', [CultivoController::class, 'delete']);
+        Route::post('/cultivos/plantar/{cultivoId}', [CultivoController::class, 'plantarSector']);
 
     });
-    Route::post('/cultivos/plantar/{cultivoId}', [CultivoController::class, 'plantarSector']);
 
 
 Route::get('/parcelas', [ParcelaController::class, 'index']);

@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Tymon\JWTAuth\Facades\JWTAuth;
-use Tymon\JWTAuth\Exceptions\JWTException;
 
 class AuthController extends Controller
 {
@@ -16,16 +14,19 @@ class AuthController extends Controller
         try {
             $credentials = $request->only('email', 'password');
 
-            if (!$token = Auth::guard('api')->attempt($credentials)) {
-                return response()->json(['error' => 'Credenciales inválidas'], 401);
+            $guard = Auth::guard('api');
+            if (!$token = $guard->attempt($credentials)) {
+                return response()->json(['error' => 'Credenciales inválidas'], 401)
+                    ->header('Cache-Control', 'no-store');
             }
 
             return response()->json([
                 'token' => $token,
-                'id' => Auth::guard('api')->user()->id,
-                'name' => Auth::guard('api')->user()->name,
-                'role' => Auth::guard('api')->user()->role,
-            ]);
+                'id' => $guard->user()->id,
+                'name' => $guard->user()->name,
+                'role' => $guard->user()->role,
+                'expires_at' => $guard->payload()->get('exp'),
+            ])->header('Cache-Control', 'no-store');
         } catch (\Throwable $e) {
             Log::error('Error al autenticar un usuario.', ['code' => $e->getCode()]);
 
@@ -36,13 +37,19 @@ class AuthController extends Controller
     }
 
 
-    // Ruta protegida para devolver info del usuario autenticado
+    /** Expone la identidad vigente y la expiración real del JWT, en segundos Unix. */
     public function me()
     {
-        return response()->json(Auth::guard('api')->user());
+        $guard = Auth::guard('api');
+
+        return response()->json([
+            'id' => $guard->user()->id,
+            'name' => $guard->user()->name,
+            'role' => $guard->user()->role,
+            'expires_at' => $guard->payload()->get('exp'),
+        ])->header('Cache-Control', 'no-store');
     }
 
-    // Logout (opcional)
     public function logout()
     {
         Auth::guard('api')->logout();

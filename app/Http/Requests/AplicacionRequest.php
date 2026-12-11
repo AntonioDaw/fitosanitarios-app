@@ -15,7 +15,10 @@ class AplicacionRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user('api');
+        $responsable = filter_var($this->input('user_id'), FILTER_VALIDATE_INT);
+
+        return $user !== null && ($user->role === 'admin' || $responsable === false || $responsable === (int) $user->getKey());
     }
 
     /**
@@ -26,7 +29,7 @@ class AplicacionRequest extends FormRequest
     public function rules()
     {
         return [
-            'user_id' => ['required', 'exists:users,id'],
+            'user_id' => ['required', 'integer', 'exists:users,id'],
             'tratamiento_id' => ['required', 'exists:tratamientos,id'],
             'litros' => ['required', 'numeric', 'min:0.01'],
             'sectors' => ['required', 'array', 'min:1'],
