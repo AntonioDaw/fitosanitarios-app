@@ -49,10 +49,7 @@ class CultivoController extends Controller
         $cultivo = Cultivo::find($id);
 
         if (!$cultivo) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Cultivo no encontrado',
-            ], 404);
+            return $this->notFound('Cultivo no encontrado');
         }
 
         return response()->json([
@@ -104,10 +101,7 @@ class CultivoController extends Controller
 
         // Verificar si el cultivo existe
         if (!$cultivo) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Cultivo no encontrado.'
-            ], 404); // 404 Not Found
+            return $this->notFound('Cultivo no encontrado.');
         }
 
         // Eliminar el tipo

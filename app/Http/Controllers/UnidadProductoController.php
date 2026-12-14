@@ -29,10 +29,7 @@ class UnidadProductoController extends Controller
         $unidad_producto = UnidadProducto::find($id);
 
         if (!$unidad_producto) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unidad no encontrada'
-            ], 404);
+            return $this->notFound('Unidad no encontrada');
         }
 
         return response()->json(new UnidadProductoResource($unidad_producto), 200);
@@ -53,16 +50,9 @@ class UnidadProductoController extends Controller
     {
         $validated = $request->validated();
 
-        try {
-            $registrar((int) $validated['producto_id'], (int) $validated['proveedor_id'], (int) $validated['cantidad'], 0);
+        $registrar((int) $validated['producto_id'], (int) $validated['proveedor_id'], (int) $validated['cantidad'], 0);
 
-            return response()->json(['message' => 'Unidades registradas correctamente.'], 201);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Error al registrar las unidades.',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        return response()->json(['message' => 'Unidades registradas correctamente.'], 201);
     }
 
     public function update(UnidadProductoRequest $request, $id)
@@ -71,10 +61,7 @@ class UnidadProductoController extends Controller
             $unidad_producto = UnidadProducto::lockForUpdate()->find($id);
 
             if (!$unidad_producto) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Producto no encontrado'
-                ], 404);
+                return $this->notFound('Unidad no encontrada');
             }
 
             $validated = $request->validated();
@@ -101,10 +88,7 @@ class UnidadProductoController extends Controller
         $unidad_producto = UnidadProducto::find($id);
 
         if (!$unidad_producto) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Producto no encontrado'
-            ], 404);
+            return $this->notFound('Unidad no encontrada');
         }
 
         $unidad_producto->delete();

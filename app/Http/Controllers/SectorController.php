@@ -26,10 +26,7 @@ class SectorController extends Controller
         $sector = Sector::find($id);
 
         if (!$sector) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Sector no encontrado'
-            ], 404); // Not Found
+            return $this->notFound('Sector no encontrado');
         }
 
         return response()->json([

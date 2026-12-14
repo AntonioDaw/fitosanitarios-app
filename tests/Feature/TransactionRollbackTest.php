@@ -46,7 +46,7 @@ class TransactionRollbackTest extends TestCase
             'user_id' => $worker->id, 'tratamiento_id' => $treatment->id, 'litros' => 500.5,
             'sectors' => [['id' => $sector->id, 'litros_aplicados' => 500.5]],
             'unidad_productos' => [['id' => $first->id, 'estado' => 1], ['id' => $second->id, 'estado' => 1]],
-        ])->assertServerError();
+        ])->assertServerError()->assertExactJson(['message' => 'Error interno del servidor']);
 
         foreach (['aplicacions', 'aplicacion_sector', 'aplicacion_unidad_producto'] as $table) {
             $this->assertDatabaseCount($table, 0);

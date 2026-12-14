@@ -45,10 +45,7 @@ class ParcelaController extends Controller
         $parcela = Parcela::find($id);
 
         if (!$parcela) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Parcela no encontrado'
-            ], 404); // Not Found
+            return $this->notFound('Parcela no encontrado');
         }
 
         return response()->json([
@@ -108,10 +105,7 @@ class ParcelaController extends Controller
 
         // Verificar si la parcela existe
         if (!$parcela) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Parcela no encontrada.'
-            ], 404); // 404 Not Found
+            return $this->notFound('Parcela no encontrada.');
         }
 
         // Eliminar la parcela

@@ -6,12 +6,10 @@ use App\Models\Cultivo;
 use App\Rules\IntegerInput;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 
-class TratamientoRequest extends FormRequest
+class TratamientoRequest extends ApiWriteRequest
 {
     public function authorize(): bool
     {
@@ -87,15 +85,5 @@ class TratamientoRequest extends FormRequest
                 );
             }
         }];
-    }
-
-    protected function failedValidation(Validator $validator)
-    {
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
     }
 }

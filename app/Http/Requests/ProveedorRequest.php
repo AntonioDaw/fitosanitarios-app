@@ -3,12 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\Proveedor;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 
-class ProveedorRequest extends FormRequest
+class ProveedorRequest extends ApiWriteRequest
 {
     /**
      * Determina si el usuario está autorizado a hacer esta solicitud.
@@ -85,19 +82,5 @@ class ProveedorRequest extends FormRequest
             'email.email' => 'El correo electrónico no es válido.',
             'contacto.regex' => 'El nombre del contacto contiene caracteres no válidos.',
         ];
-    }
-
-
-    /**
-     * Personaliza la respuesta cuando la validación falla.
-     */
-    protected function failedValidation(Validator $validator)
-    {
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
     }
 }

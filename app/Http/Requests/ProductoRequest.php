@@ -2,12 +2,9 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 
-class ProductoRequest extends FormRequest
+class ProductoRequest extends ApiWriteRequest
 {
     public function authorize(): bool
     {
@@ -76,15 +73,5 @@ class ProductoRequest extends FormRequest
             'precio.regex' => 'El precio debe ser un número válido con hasta dos decimales.',
             'precio.min' => 'El precio debe ser cero o mayor.',
         ];
-    }
-
-    protected function failedValidation(Validator $validator)
-    {
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
     }
 }

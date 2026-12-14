@@ -3,12 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\Parcela;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
-class ParcelaRequest extends FormRequest
+class ParcelaRequest extends ApiWriteRequest
 {
 
     /**
@@ -69,17 +66,4 @@ class ParcelaRequest extends FormRequest
             'area.numeric' => 'El área debe ser numérica.',
         ];
     }
-
-    // Metodo para personalizar la respuesta de validación fallida
-    protected function failedValidation(Validator $validator)
-    {
-        // Modificar el mensaje global
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
-    }
-
 }

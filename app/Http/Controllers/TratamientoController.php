@@ -27,10 +27,7 @@ class TratamientoController extends Controller
         $tratamiento = Tratamiento::with(['productos','cultivos', 'tipo'])->find($id);
 
         if (!$tratamiento) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unidad no encontrada'
-            ], 404);
+            return $this->notFound('Tratamiento no encontrado');
         }
 
         return response()->json(new TratamientoResource($tratamiento), 200);
@@ -61,10 +58,7 @@ class TratamientoController extends Controller
             $tratamiento = Tratamiento::lockForUpdate()->find($id);
 
             if (!$tratamiento) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Tratamiento no encontrado'
-                ], 404);
+                return $this->notFound('Tratamiento no encontrado');
             }
 
             if (Gate::denies('update', $tratamiento)) {
@@ -118,10 +112,7 @@ class TratamientoController extends Controller
             $tratamiento = Tratamiento::lockForUpdate()->find($id);
 
             if (!$tratamiento) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Tratamiento no encontrado'
-                ], 404);
+                return $this->notFound('Tratamiento no encontrado');
             }
 
             if (Gate::denies('delete', $tratamiento)) {

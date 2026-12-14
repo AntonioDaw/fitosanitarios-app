@@ -3,18 +3,15 @@
 namespace App\Traits;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 trait ApiResponser
 {
     /**
-     * Devuelve una respuesta JSON paginada con datos crudos o resource.
-     *
-     * @param mixed $data Una colección simple o una ResourceCollection
-     * @param LengthAwarePaginator $paginator
-     * @return JsonResponse
+     * Conserva la colección y los metadatos de paginación que consume Next.js.
      */
-    protected function paginatedResponse($data, LengthAwarePaginator $paginator)
+    protected function paginatedResponse(ResourceCollection $data, LengthAwarePaginator $paginator): JsonResponse
     {
         return response()->json([
             'status' => 'success',
@@ -28,6 +25,11 @@ trait ApiResponser
                 'prev_page' => $paginator->currentPage() > 1 ? $paginator->currentPage() - 1 : null,
             ]
         ]);
+    }
+
+    protected function notFound(string $message): JsonResponse
+    {
+        return response()->json(['status' => 'error', 'message' => $message], 404);
     }
 }
 

@@ -25,10 +25,7 @@ class TipoController extends Controller
         $tipo = Tipo::find($id);
 
         if (!$tipo) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Tipo no encontrado'
-            ], 404); // Not Found
+            return $this->notFound('Tipo no encontrado');
         }
 
         return response()->json([
@@ -81,10 +78,7 @@ class TipoController extends Controller
 
         // Verificar si el tipo existe
         if (!$tipo) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Tipo no encontrado.'
-            ], 404); // 404 Not Found
+            return $this->notFound('Tipo no encontrado.');
         }
 
         // Eliminar el tipo

@@ -29,10 +29,7 @@ class AplicacionController extends Controller
         $aplicacion = Aplicacion::find($id);
 
         if (!$aplicacion) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unidad no encontrada'
-            ], 404);
+            return $this->notFound('Aplicación no encontrada');
         }
 
         return response()->json(new AplicacionResource($aplicacion), 200);
@@ -44,16 +41,12 @@ class AplicacionController extends Controller
         try {
             $aplicacion = $registrar($data);
         } catch (ValidationException $exception) {
-            return response()->json([
-                'message' => 'Datos erróneos. Por favor verifica los campos.',
-                'errors' => $exception->errors(),
-            ], 422);
+            return $request->validationResponse($exception->errors());
         }
 
         if ($aplicacion === null) {
             return response()->json([
                 'message' => 'Debe incluir al menos una unidad de cada producto del tratamiento.',
-                'respuesta 1' => $data,
             ], 422);
         }
 

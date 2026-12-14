@@ -58,6 +58,8 @@ try {
         '--volume'
         "$($source):/app/$($directory):ro"
     }
+    $bootstrap = Join-Path $backendRoot 'bootstrap/app.php'
+    $mounts += @('--volume', "$($bootstrap):/app/bootstrap/app.php:ro")
     $testEnvironment = @(
         '-e', 'APP_ENV=testing', '-e', 'APP_DEBUG=false', '-e', "APP_KEY=$testAppKey", '-e', "JWT_SECRET=$testJwt",
         '-e', 'DB_CONNECTION=mysql', '-e', 'DB_URL=', '-e', 'DB_HOST=fitosanitarios-43-db',

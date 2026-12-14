@@ -3,12 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\Tipo;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
-class TipoRequest extends FormRequest
+class TipoRequest extends ApiWriteRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -45,17 +42,5 @@ class TipoRequest extends FormRequest
             'nombre.unique' => 'El nombre debe ser único.',
             'icono.regex' => 'El icono debe ser un archivo .png y solo contener letras, números, guiones y guiones bajos.',
         ];
-    }
-
-    // Metodo para personalizar la respuesta de validación fallida
-    protected function failedValidation(Validator $validator)
-    {
-        // Modificar el mensaje global
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
     }
 }

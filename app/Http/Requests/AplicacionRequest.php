@@ -4,13 +4,10 @@ namespace App\Http\Requests;
 
 use App\Models\Aplicacion;
 use App\Rules\IntegerInput;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
-class AplicacionRequest extends FormRequest
+class AplicacionRequest extends ApiWriteRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -86,16 +83,5 @@ class AplicacionRequest extends FormRequest
             'unidad_productos.*.estado.required' => 'Debes indicar el estado en que quedó cada unidad de producto.',
             'unidad_productos.*.estado.integer' => 'El estado de cada unidad debe ser un número válido.',
         ];
-    }
-
-    protected function failedValidation(Validator $validator)
-    {
-        // Modificar el mensaje global
-        $response = response()->json([
-            'message' => 'Datos erróneos. Por favor verifica los campos.',
-            'errors' => $validator->errors(),
-        ], 422);
-
-        throw new ValidationException($validator, $response);
     }
 }

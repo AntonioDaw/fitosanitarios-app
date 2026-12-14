@@ -24,10 +24,7 @@ class ProveedorController extends Controller
         $proveedor = Proveedor::find($id);
 
         if (!$proveedor) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Proveedor no encontrado',
-            ], 404);
+            return $this->notFound('Proveedor no encontrado');
         }
 
         return response()->json([
@@ -77,10 +74,7 @@ class ProveedorController extends Controller
         $proveedor = Proveedor::find($id);
 
         if (!$proveedor) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Proveedor no encontrado',
-            ], 404);
+            return $this->notFound('Proveedor no encontrado');
         }
 
         // Eliminar
@@ -97,10 +91,7 @@ class ProveedorController extends Controller
         $proveedor = Proveedor::find($id);
 
         if (!$proveedor) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Proveedor no encontrado.'
-            ], 404);
+            return $this->notFound('Proveedor no encontrado.');
         }
 
         // Cambia el estado actual

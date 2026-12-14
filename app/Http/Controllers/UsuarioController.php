@@ -7,10 +7,7 @@ use App\Http\Requests\UsuarioRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Traits\ApiResponser;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 
 class UsuarioController extends Controller
 {
@@ -41,10 +38,7 @@ class UsuarioController extends Controller
         $usuario = User::find($id);
 
         if (!$usuario) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Usuario no encontrado'
-            ], 404); // Not Found
+            return $this->notFound('Usuario no encontrado');
         }
 
         return response()->json([
@@ -57,16 +51,12 @@ class UsuarioController extends Controller
     {
         $data = $request->validated();
 
-        try {
-            $user = User::create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
-                'role' => $data['role'],
-            ]);
-        } catch (QueryException $exception) {
-            return $this->userWriteError($exception);
-        }
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+            'role' => $data['role'],
+        ]);
 
         return response()->json([
             'message' => 'Usuario creado correctamente.',
@@ -88,11 +78,7 @@ class UsuarioController extends Controller
             $usuario->password = Hash::make($data['password']);
         }
 
-        try {
-            $usuario->save();
-        } catch (QueryException $exception) {
-            return $this->userWriteError($exception);
-        }
+        $usuario->save();
 
         return response()->json([
             'message' => 'Usuario actualizado correctamente.',
@@ -100,25 +86,13 @@ class UsuarioController extends Controller
         ], 200);
     }
 
-    /** Las excepciones de escritura pueden contener el hash en los parámetros SQL. */
-    private function userWriteError(QueryException $exception): JsonResponse
-    {
-        Log::error('Error de base de datos al guardar un usuario.', ['code' => $exception->getCode()]);
-
-        return response()->json(['message' => 'No se pudo guardar el usuario.'], 500);
-    }
-
-
     public function destroy($id){
         // Buscar la usuario antes de eliminarla
         $usuario = User::find($id);
 
         // Verificar si la usuario existe
         if (!$usuario) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Parcela no encontrada.'
-            ], 404); // 404 Not Found
+            return $this->notFound('Usuario no encontrado.');
         }
 
         // Eliminar usuario

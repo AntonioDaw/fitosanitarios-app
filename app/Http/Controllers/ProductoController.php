@@ -47,10 +47,7 @@ class ProductoController extends Controller
         $producto = Producto::find($id);
 
         if (!$producto) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Producto no encontrado'
-            ], 404);
+            return $this->notFound('Producto no encontrado');
         }
 
         return response()->json(new ProductoResource($producto), 200);
@@ -81,10 +78,7 @@ class ProductoController extends Controller
         $producto = Producto::find($id);
 
         if (!$producto) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Producto no encontrado'
-            ], 404);
+            return $this->notFound('Producto no encontrado');
         }
 
         $validated = $request->validated();
@@ -118,10 +112,7 @@ class ProductoController extends Controller
         $producto = Producto::find($id);
 
         if (!$producto) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Producto no encontrado'
-            ], 404);
+            return $this->notFound('Producto no encontrado');
         }
 
         $producto->delete();
