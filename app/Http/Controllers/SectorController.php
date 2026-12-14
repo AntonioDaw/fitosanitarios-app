@@ -2,40 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\SectorRequest;
+use App\Http\Requests\TipoFiltroRequest;
 use App\Http\Resources\SectorResource;
 use App\Models\Sector;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
 
 
 class SectorController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $sectoresPaginados = Sector::paginate($perPage);
+        $sectoresPaginados = Sector::paginate($request->perPage(), page: $request->pageNumber());
         $sectoresResource = SectorResource::collection($sectoresPaginados);
 
         return $this->paginatedResponse($sectoresResource, $sectoresPaginados);
     }
-
-    public function sectoresPorTipoCultivo(Request $request)
-    {
-        $tipoCultivoId = filter_var($request->query('tipo_id'), FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1],
-        ]);
-
-        if ($tipoCultivoId === false) {
-            return response()->json([
-                'error' => 'El parámetro tipo_id debe ser un entero positivo.',
-            ], 400);
-        }
-
-        return $this->sectoresCultivos($tipoCultivoId);
-    }
-
 
     public function show($id)
     {
@@ -96,8 +80,9 @@ class SectorController extends Controller
         ]);
     }
 
-    public function sectoresCultivos($tipoId)
+    public function sectoresCultivos(TipoFiltroRequest $request)
     {
+        $tipoId = $request->validated('tipo_id');
         $sectores = Sector::whereHas('cultivos.tipo', function ($query) use ($tipoId) {
             $query->where('id', $tipoId);
         })->with('cultivos.tipo')->get();

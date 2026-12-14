@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Tipo;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TipoRequest extends FormRequest
@@ -23,8 +25,11 @@ class TipoRequest extends FormRequest
      */
     public function rules(): array
     {
+        $tipo = $this->route('tipo');
+        $tipoId = $tipo instanceof Tipo ? $tipo->getKey() : null;
+
         return [
-            'nombre' => 'required|string|max:255|unique:tipos,nombre',
+            'nombre' => ['required', 'string', 'max:255', Rule::unique('tipos', 'nombre')->ignore($tipoId)],
             'icono' => 'required|string|max:255|regex:/^([a-zA-Z0-9\-\_]+)\.png$/',
         ];
     }

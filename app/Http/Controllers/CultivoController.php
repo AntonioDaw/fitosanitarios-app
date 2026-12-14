@@ -2,47 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CatalogListRequest;
 use App\Http\Requests\CultivoRequest;
+use App\Http\Requests\PlantacionRequest;
+use App\Http\Requests\TipoFiltroRequest;
 use App\Http\Resources\CultivoResource;
 use App\Models\Cultivo;
 use App\Models\Sector;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
-
-
+use Illuminate\Support\Facades\Gate;
 
 class CultivoController extends Controller
 {
     use ApiResponser;
 
-    public function index(Request $request)
+    public function index(CatalogListRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $search = $request->input('search');
-        $sortBy = $request->input('sort_by', 'id'); // columna por defecto
-        $sortDir = $request->input('sort_dir', 'asc'); // dirección por defecto
+        $search = $request->validated('search');
+        $sortBy = $request->validated('sort_by', 'id');
+        $sortDir = $request->validated('sort_dir', 'asc');
 
         $query = Cultivo::query();
 
-        if ($search) {
+        if ($search !== null && $search !== '') {
             $query->where('nombre', 'like', "%{$search}%");
-        }
-
-        // Validar sortDir para evitar valores inválidos
-        if (!in_array(strtolower($sortDir), ['asc', 'desc'])) {
-            $sortDir = 'asc';
         }
 
         $query->orderBy($sortBy, $sortDir);
 
-        $cultivosPaginados = $query->paginate($perPage);
+        $cultivosPaginados = $query->paginate($request->perPage(), page: $request->pageNumber());
 
         $cultivosResource = CultivoResource::collection($cultivosPaginados);
 
         return $this->paginatedResponse($cultivosResource, $cultivosPaginados);
     }
 
-    public function listaCultivos(Request $request)
+    public function listaCultivos()
     {
         $cultivos = Cultivo::all();
         return CultivoResource::collection($cultivos);
@@ -89,8 +84,7 @@ class CultivoController extends Controller
                 'message' => 'No hay cambios que actualizar.'
             ], 200);
         }
-        // Bloquear edición si el cultivo está plantado en algún sector
-        if ($cultivo->sectores()->exists()) {
+        if (Gate::denies('update', $cultivo)) {
             return response()->json([
                 'message' => 'No se puede modificar un cultivo que ya está plantado en un sector.'
             ], 403);
@@ -127,14 +121,10 @@ class CultivoController extends Controller
     }
 
 
-    public function plantarSector(Request $request, $cultivoId)
+    public function plantarSector(PlantacionRequest $request, $cultivoId)
     {
-        $request->validate([
-            'sector_id' => 'required|exists:sectors,id'
-        ]);
-
         $cultivo = Cultivo::findOrFail($cultivoId);
-        $sector = Sector::findOrFail($request->sector_id);
+        $sector = Sector::findOrFail($request->validated('sector_id'));
 
         // Verifica si el sector ya tiene cultivo
         if ($sector->cultivos()->exists()) {
@@ -149,9 +139,9 @@ class CultivoController extends Controller
         return response()->json(['message' => 'Cultivo plantado correctamente']);
     }
 
-    public function cultivosTipo(Request $request, $tipoId)
+    public function cultivosTipo(TipoFiltroRequest $request)
     {
-        $cultivos = Cultivo::where('tipo_id', $tipoId)->get();
+        $cultivos = Cultivo::where('tipo_id', $request->validated('tipo_id'))->get();
         $cultivosResource = CultivoResource::collection($cultivos);
 
         return response()->json([

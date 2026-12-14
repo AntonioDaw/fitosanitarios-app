@@ -2,19 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\ProveedorRequest;
 use App\Http\Resources\ProveedorResource;
 use App\Models\Proveedor;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
 
 class ProveedorController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $proveedoresPaginados = Proveedor::paginate($perPage);
+        $proveedoresPaginados = Proveedor::paginate($request->perPage(), page: $request->pageNumber());
         $proveedoresResource = ProveedorResource::collection($proveedoresPaginados);
 
         return $this->paginatedResponse($proveedoresResource, $proveedoresPaginados);
@@ -48,21 +47,8 @@ class ProveedorController extends Controller
         ], 201);
     }
 
-    public function update(ProveedorRequest $request, $id)
+    public function update(ProveedorRequest $request, Proveedor $proveedor)
     {
-        // Buscar el proveedor por su ID
-        $proveedor = Proveedor::find($id);
-
-        // Si no existe, devolver error 404
-        if (!$proveedor) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Proveedor no encontrado',
-            ], 404);
-        }
-
-        // Validar datos con ProveedorRequest
-
         $validated = $request->validated();
 
         // Actualizar atributos

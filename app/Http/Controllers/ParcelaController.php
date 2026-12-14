@@ -2,25 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CatalogListRequest;
 use App\Http\Requests\ParcelaRequest;
 use App\Http\Resources\ParcelaResource;
 use App\Models\Parcela;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ParcelaController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(CatalogListRequest $request)
     {
-        $search = $request->input('search');
-        $sortBy = $request->input('sort_by', 'id'); // columna por defecto
-        $sortDir = $request->input('sort_dir', 'asc'); // dirección por defecto
+        $search = $request->validated('search');
+        $sortBy = $request->validated('sort_by', 'id');
+        $sortDir = $request->validated('sort_dir', 'asc');
 
         $query = Parcela::query();
 
-        if ($search) {
+        if ($search !== null && $search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('nombre', 'like', "%{$search}%")
                     ->orWhere('numero_parcela', 'like', "%{$search}%");
@@ -33,15 +33,8 @@ class ParcelaController extends Controller
                 });
         }
 
-
-        // Validar sortDir para evitar valores inválidos
-        if (!in_array(strtolower($sortDir), ['asc', 'desc'])) {
-            $sortDir = 'asc';
-        }
-
         $query->orderBy($sortBy, $sortDir);
-        $perPage = $request->input('per_page', 10);
-        $parcelasPaginadas = $query->paginate($perPage);
+        $parcelasPaginadas = $query->paginate($request->perPage(), page: $request->pageNumber());
         $parcelasResource = ParcelaResource::collection($parcelasPaginadas);
 
         return $this->paginatedResponse($parcelasResource, $parcelasPaginadas);

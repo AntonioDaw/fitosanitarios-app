@@ -2,19 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CatalogListRequest;
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\TratamientoRequest;
 use App\Http\Resources\TratamientoResource;
 use App\Models\Tratamiento;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TratamientoController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $tratamientosPaginados = Tratamiento::with(['productos', 'cultivos', 'tipo'])->orderBy('id')->paginate($perPage);
+        $tratamientosPaginados = Tratamiento::with(['productos', 'cultivos', 'tipo'])->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
         $tratamientosResource = TratamientoResource::collection($tratamientosPaginados);
 
         return $this->paginatedResponse($tratamientosResource, $tratamientosPaginados);
@@ -36,16 +37,17 @@ class TratamientoController extends Controller
 
     public function store(TratamientoRequest $request)
     {
+        $validated = $request->validated();
         $tratamiento = Tratamiento::create([
-            'tipo_id' => $request->tipo_id,
-            'descripcion' => $request->descripcion,
-            'estado' => $request->estado ?? 0,
+            'tipo_id' => $validated['tipo_id'],
+            'descripcion' => $validated['descripcion'],
+            'estado' => $validated['estado'] ?? 0,
         ]);
 
-        $tratamiento->cultivos()->sync($request->cultivos);
+        $tratamiento->cultivos()->sync($validated['cultivos']);
 
         $productosSyncData = [];
-        foreach ($request->productos as $producto) {
+        foreach ($validated['productos'] as $producto) {
             $productosSyncData[$producto['id']] = [
                 'cantidad_por_100_litros' => $producto['cantidad_por_100_litros'],
             ];
@@ -64,10 +66,6 @@ class TratamientoController extends Controller
 
         $tratamiento= Tratamiento::find($id);
 
-        if ($tratamiento->estado !== 0) {
-            return response()->json(['error' => 'No se puede modificar un tratamiento que no está pendiente.'], 403);
-        }
-
         if (!$tratamiento) {
            return response()->json([
                 'status' => 'error',
@@ -75,16 +73,21 @@ class TratamientoController extends Controller
             ], 404);
         }
 
+        if (Gate::denies('update', $tratamiento)) {
+            return response()->json(['error' => 'No se puede modificar un tratamiento que no está pendiente.'], 403);
+        }
+
+
         $validated = $request->validated();
 
         $tratamiento->fill($validated);
 
         $tratamiento->save();
 
-        $tratamiento->cultivos()->sync($request->cultivos);
+        $tratamiento->cultivos()->sync($validated['cultivos']);
 
         $productosSyncData = [];
-        foreach ($request->productos as $producto) {
+        foreach ($validated['productos'] as $producto) {
             $productosSyncData[$producto['id']] = [
                 'cantidad_por_100_litros' => $producto['cantidad_por_100_litros'],
             ];
@@ -126,16 +129,17 @@ class TratamientoController extends Controller
 
         $tratamiento = Tratamiento::find($id);
 
-        if ($tratamiento->estado == 1) {
-            return response()->json(['error' => 'No se puede borrar un tratamiento activo, quiza olvidaste finalizarlo.'], 403);
-        }
-
         if (!$tratamiento) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tratamiento no encontrado'
             ], 404);
         }
+
+        if (Gate::denies('delete', $tratamiento)) {
+            return response()->json(['error' => 'No se puede borrar un tratamiento activo, quiza olvidaste finalizarlo.'], 403);
+        }
+
 
         $tratamiento->delete();
 
@@ -145,21 +149,16 @@ class TratamientoController extends Controller
         ], 200);
     }
 
-    public function tratamientosTipo(Request $request, $tipoId)
+    public function tratamientosTipo(CatalogListRequest $request)
     {
-        $search = $request->input('search');
-        $sortBy = $request->input('sort_by', 'id');
-        $sortDir = $request->input('sort_dir', 'asc');
-
-        // Validar sortDir para evitar valores inválidos
-        if (!in_array(strtolower($sortDir), ['asc', 'desc'])) {
-            $sortDir = 'asc';
-        }
+        $search = $request->validated('search');
+        $sortBy = $request->validated('sort_by', 'id');
+        $sortDir = $request->validated('sort_dir', 'asc');
 
         $query = Tratamiento::with(['productos', 'cultivos', 'tipo'])
-            ->where('tipo_id', $tipoId);
+            ->where('tipo_id', $request->validated('tipo_id'));
 
-        if ($search) {
+        if ($search !== null && $search !== '') {
             $query->where('descripcion', 'like', "%{$search}%");
         }
 
@@ -174,7 +173,7 @@ class TratamientoController extends Controller
         ], 200);
     }
 
-    public function tratamientosForm(Request $request)
+    public function tratamientosForm()
     {
         $tratamientos = Tratamiento::with(['productos', 'cultivos', 'tipo'])
             ->where('estado', 1)->get()

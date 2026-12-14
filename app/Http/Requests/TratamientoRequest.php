@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\Cultivo;
+use App\Rules\IntegerInput;
+use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,16 +21,27 @@ class TratamientoRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'tipo_id' => ['required', 'exists:tipos,id'],
-            'descripcion' => ['required', 'string'],
-            'productos' => ['required', 'array', 'min:1'],
-            'productos.*.id' => ['required', 'integer', 'exists:productos,id'],
-            'productos.*.cantidad_por_100_litros' => ['required', 'numeric', 'min:0.01'],
+        $rules = [
+            'tipo_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:tipos,id'],
+            'descripcion' => ['bail', 'required', 'string', function (string $attribute, string $value, Closure $fail): void {
+                if (strlen($value) > 65535) {
+                    $fail('La descripción supera el límite de 65535 bytes.');
+                }
+            }],
+            'productos' => ['required', 'array', 'list', 'min:1'],
+            'productos.*' => ['array'],
+            'productos.*.id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:productos,id'],
+            'productos.*.cantidad_por_100_litros' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
 
-            'cultivos' => ['required', 'array', 'min:1'],
-            'cultivos.*' => ['integer', 'exists:cultivos,id'],
+            'cultivos' => ['required', 'array', 'list', 'min:1'],
+            'cultivos.*' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:cultivos,id'],
         ];
+
+        if ($this->isMethod('POST')) {
+            $rules['estado'] = ['bail', 'sometimes', 'nullable', 'integer', new IntegerInput, Rule::in([0, 1, 2])];
+        }
+
+        return $rules;
     }
 
     public function messages(): array
@@ -54,25 +67,26 @@ class TratamientoRequest extends FormRequest
             'cultivos.*.exists' => 'Uno o más cultivos seleccionados no existen.',
         ];
     }
-    public function withValidator($validator)
+    /** Comprueba el tipo de cultivo cuando los identificadores ya están validados. */
+    public function after(): array
     {
-        $validator->after(function ($validator) {
-            $tipoId = $this->input('tipo_id');
-            $cultivos = $this->input('cultivos', []);
-
-            if ($tipoId && is_array($cultivos)) {
-                $invalidCultivos = Cultivo::whereIn('id', $cultivos)
-                    ->where('tipo_id', '!=', $tipoId)
-                    ->pluck('id');
-
-                if ($invalidCultivos->isNotEmpty()) {
-                    $validator->errors()->add(
-                        'cultivos',
-                        'Algunos cultivos seleccionados no pertenecen al tipo de cultivo indicado.'
-                    );
-                }
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
             }
-        });
+
+            $data = $validator->validated();
+            $hayCultivosDeOtroTipo = Cultivo::whereIn('id', $data['cultivos'])
+                ->where('tipo_id', '!=', $data['tipo_id'])
+                ->exists();
+
+            if ($hayCultivosDeOtroTipo) {
+                $validator->errors()->add(
+                    'cultivos',
+                    'Algunos cultivos seleccionados no pertenecen al tipo de cultivo indicado.'
+                );
+            }
+        }];
     }
 
     protected function failedValidation(Validator $validator)

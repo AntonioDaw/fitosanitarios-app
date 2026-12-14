@@ -2,29 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\AplicacionRequest;
 use App\Http\Resources\AplicacionResource;
+use App\Models\Aplicacion;
 use App\Models\Tratamiento;
 use App\Models\UnidadProducto;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
-
-
-
-use App\Models\Aplicacion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Validator;
 
 
 class AplicacionController extends Controller
 {
     use ApiResponser;
 
-    public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $aplicacionesPaginados = Aplicacion::paginate($perPage);
+        $aplicacionesPaginados = Aplicacion::paginate($request->perPage(), page: $request->pageNumber());
         $aplicacionesResource = AplicacionResource::collection($aplicacionesPaginados);
 
         return $this->paginatedResponse($aplicacionesResource, $aplicacionesPaginados);

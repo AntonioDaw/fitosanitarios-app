@@ -25,7 +25,7 @@ class CultivoRequest extends FormRequest
     {
         return [
                 'nombre' => 'required|string|max:255',
-                'tipo_id' => 'required|exists:tipos,id',
+                'tipo_id' => ['bail', 'required', 'integer', 'min:1', 'exists:tipos,id'],
             ];
     }
 

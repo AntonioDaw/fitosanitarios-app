@@ -2,42 +2,34 @@
 
 namespace App\Http\Controllers;
 
-
-
+use App\Http\Requests\CatalogListRequest;
+use App\Http\Requests\UsuarioRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Traits\ApiResponser;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 
 class UsuarioController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(CatalogListRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $search = $request->input('search');
-        $sortBy = $request->input('sort_by', 'id'); // columna por defecto
-        $sortDir = $request->input('sort_dir', 'asc'); // dirección por defecto
+        $search = $request->validated('search');
+        $sortBy = $request->validated('sort_by', 'id');
+        $sortDir = $request->validated('sort_dir', 'asc');
 
         $query = User::query();
 
-        if (is_string($search) && $search !== '') {
+        if ($search !== null && $search !== '') {
             $query->where('name', 'like', "%{$search}%");
-        }
-
-        // Validar sortDir para evitar valores inválidos
-        if (!in_array(strtolower($sortDir), ['asc', 'desc'])) {
-            $sortDir = 'asc';
         }
 
         $query->orderBy($sortBy, $sortDir);
 
-        $usuariosPaginados = $query->paginate($perPage);
+        $usuariosPaginados = $query->paginate($request->perPage(), page: $request->pageNumber());
 
         $usuariosResource = UserResource::collection($usuariosPaginados);
 
@@ -61,30 +53,16 @@ class UsuarioController extends Controller
         ], 200); // OK
     }
 
-    public function store(Request $request)
+    public function store(UsuarioRequest $request)
     {
-        // Validación
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string|min:6',
-            'role' => 'required|in:admin,user',
-        ]);
+        $data = $request->validated();
 
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Errores de validación.',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        // Crear usuario
         try {
             $user = User::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
-                'role' => $request->role,
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => $data['role'],
             ]);
         } catch (QueryException $exception) {
             return $this->userWriteError($exception);
@@ -97,51 +75,28 @@ class UsuarioController extends Controller
     }
 
 
-    public function update(Request $request, $id)
+    public function update(UsuarioRequest $request, User $usuario)
     {
-        // Buscar usuario por ID
-        $user = User::find($id);
-
-        if (!$user) {
-            return response()->json([
-                'message' => 'Usuario no encontrado.',
-            ], 404);
-        }
-
-        // Validación
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $id, // Ignora el email del propio usuario
-            'role' => 'required|in:admin,user',
-            'password' => 'nullable|string|min:6', // Opcional
+        $data = $request->validated();
+        $usuario->fill([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'role' => $data['role'],
         ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Errores de validación.',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        // Actualizar campos
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->role = $request->role;
-
-        // Si se proporciona una nueva contraseña, la actualiza
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
+        if (isset($data['password'])) {
+            $usuario->password = Hash::make($data['password']);
         }
 
         try {
-            $user->save();
+            $usuario->save();
         } catch (QueryException $exception) {
             return $this->userWriteError($exception);
         }
 
         return response()->json([
             'message' => 'Usuario actualizado correctamente.',
-            'data' => $user,
+            'data' => $usuario,
         ], 200);
     }
 

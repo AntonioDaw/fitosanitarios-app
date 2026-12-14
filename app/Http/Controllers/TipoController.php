@@ -2,19 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\TipoRequest;
 use App\Http\Resources\TipoResource;
 use App\Models\Tipo;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
 
 class TipoController extends Controller
 {
     use ApiResponser;
-public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $tiposPaginados = Tipo::paginate($perPage);
+        $tiposPaginados = Tipo::paginate($request->perPage(), page: $request->pageNumber());
         $tiposResource = TipoResource::collection($tiposPaginados);
 
         return $this->paginatedResponse($tiposResource, $tiposPaginados);

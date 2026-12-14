@@ -2,9 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Aplicacion;
+use App\Models\Tratamiento;
 use App\Models\UnidadProducto;
+use App\Rules\IntegerInput;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -16,9 +20,15 @@ class AplicacionRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user('api');
-        $responsable = filter_var($this->input('user_id'), FILTER_VALIDATE_INT);
+        $userId = $this->input('user_id');
+        $responsable = is_int($userId) || is_string($userId)
+            ? filter_var($userId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
 
-        return $user !== null && ($user->role === 'admin' || $responsable === false || $responsable === (int) $user->getKey());
+        return $user !== null && Gate::forUser($user)->allows('create', [
+            Aplicacion::class,
+            $responsable === false ? null : $responsable,
+        ]);
     }
 
     /**
@@ -26,34 +36,52 @@ class AplicacionRequest extends FormRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
-    public function rules()
+    public function rules(): array
     {
         return [
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'tratamiento_id' => ['required', 'exists:tratamientos,id'],
-            'litros' => ['required', 'numeric', 'min:0.01'],
-            'sectors' => ['required', 'array', 'min:1'],
-            'sectors.*.id' => ['required', 'exists:sectors,id'],
-            'sectors.*.litros_aplicados' => ['required', 'numeric', 'min:0.01'],
-            'unidad_productos' => ['required', 'array', 'min:1'],
-            'unidad_productos.*.id' => ['required', 'exists:unidad_productos,id'],
-            'unidad_productos.*.estado' => ['required', 'integer'],
+            'user_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:users,id'],
+            'tratamiento_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:tratamientos,id'],
+            'litros' => ['required', 'numeric', 'between:0.01,999999.99'],
+            'sectors' => ['required', 'array', 'list', 'min:1'],
+            'sectors.*' => ['array'],
+            'sectors.*.id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:sectors,id'],
+            'sectors.*.litros_aplicados' => ['required', 'numeric', 'between:0.01,999999.99'],
+            'unidad_productos' => ['required', 'array', 'list', 'min:1'],
+            'unidad_productos.*' => ['array'],
+            'unidad_productos.*.id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:unidad_productos,id'],
+            'unidad_productos.*.estado' => ['bail', 'required', 'integer', new IntegerInput, Rule::in([0, 1, 2])],
         ];
     }
 
-    public function withValidator($validator)
+    /** Comprueba los vínculos de inventario después de validar la estructura de la solicitud. */
+    public function after(): array
     {
-        $validator->after(function ($validator) {
-            foreach ($this->input('unidad_productos', []) as $index => $item) {
-                $unidad = UnidadProducto::find($item['id']);
-                if ($unidad && $unidad->estado >= $item['estado']) {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $data = $validator->validated();
+            $productos = Tratamiento::findOrFail($data['tratamiento_id'])
+                ->productos()->pluck('productos.id');
+            $unidades = UnidadProducto::whereKey(array_column($data['unidad_productos'], 'id'))
+                ->get(['id', 'producto_id', 'estado'])->keyBy('id');
+
+            foreach ($data['unidad_productos'] as $index => $item) {
+                $unidad = $unidades->get($item['id']);
+                if ($unidad === null || !$productos->contains($unidad->producto_id)) {
+                    $validator->errors()->add(
+                        "unidad_productos.$index.id",
+                        'La unidad seleccionada no pertenece a un producto del tratamiento.'
+                    );
+                } elseif ($unidad->estado >= $item['estado']) {
                     $validator->errors()->add(
                         "unidad_productos.$index.estado",
                         "No puedes revertir el estado hacia atras."
                     );
                 }
             }
-        });
+        }];
     }
     public function messages()
     {
@@ -69,7 +97,7 @@ class AplicacionRequest extends FormRequest
             // LITROS
             'litros.required' => 'Debes indicar la cantidad total de litros aplicados.',
             'litros.numeric' => 'La cantidad de litros debe ser un valor numérico.',
-            'litros.min' => 'La cantidad de litros debe ser mayor que cero.',
+            'litros.between' => 'La cantidad de litros debe estar entre 0.01 y 999999.99.',
 
             // SECTORES
             'sectors.required' => 'Debes seleccionar al menos un sector donde se aplicó el tratamiento.',
@@ -79,10 +107,10 @@ class AplicacionRequest extends FormRequest
             'sectors.*.id.exists' => 'Uno de los sectores seleccionados no es válido.',
             'sectors.*.litros_aplicados.required' => 'Debes indicar cuántos litros se aplicaron en cada sector.',
             'sectors.*.litros_aplicados.numeric' => 'Los litros aplicados en cada sector deben ser un número.',
-            'sectors.*.litros_aplicados.min' => 'Los litros aplicados deben ser mayores que cero.',
+            'sectors.*.litros_aplicados.between' => 'Los litros aplicados deben estar entre 0.01 y 999999.99.',
 
             // UNIDADES DE PRODUCTO
-            'unidad_producto.required' => 'Debes añadir al menos una unidad de producto utilizada.',
+            'unidad_productos.required' => 'Debes añadir al menos una unidad de producto utilizada.',
             'unidad_productos.array' => 'El formato de las unidades de producto no es válido.',
             'unidad_productos.min' => 'Debes incluir al menos una unidad de producto.',
             'unidad_productos.*.id.required' => 'Falta una de las unidades de producto seleccionadas.',

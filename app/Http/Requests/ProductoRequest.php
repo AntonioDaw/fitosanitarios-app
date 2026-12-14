@@ -16,7 +16,9 @@ class ProductoRequest extends FormRequest
 
     public function rules(): array
     {
-        $productoId = $this->route('producto');
+        $productoId = filter_var($this->route('producto'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
 
         return [
             'nombre' => [
@@ -24,7 +26,7 @@ class ProductoRequest extends FormRequest
                 'string',
                 'max:255',
                 'regex:/^[0-9a-zA-ZÀ-ÿ\s]+$/u',
-                Rule::unique('productos', 'nombre')->ignore($productoId),
+                Rule::unique('productos', 'nombre')->ignore($productoId === false ? null : $productoId),
             ],
             'sustancia_activa' => [
                 'required',
@@ -46,6 +48,7 @@ class ProductoRequest extends FormRequest
                 'required',
                 'numeric',
                 'min:0',
+                'max:99999999.99',
             ],
         ];
     }

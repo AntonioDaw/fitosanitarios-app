@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Proveedor;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\ValidationException;
@@ -22,8 +23,10 @@ class ProveedorRequest extends FormRequest
      */
     public function rules(): array
     {
-        $proveedorId = $this->route('proveedor'); // asegúrate del nombre usado en la ruta (puede ser 'id' también)
-
+        $proveedor = $this->route('proveedor');
+        $proveedorId = $proveedor instanceof Proveedor ? $proveedor->getKey() : null;
+        // Las columnas de contacto no admiten NULL. En edición se pueden omitir.
+        $contacto = $this->isMethod('POST') ? ['required'] : ['sometimes', 'required'];
 
         return [
             'nombre' => [
@@ -41,24 +44,24 @@ class ProveedorRequest extends FormRequest
                 Rule::unique('proveedors', 'nif')->ignore($proveedorId),
             ],
             'direccion' => [
-                'nullable',
+                ...$contacto,
                 'string',
                 'max:255',
                 'regex:/^[\w\s\-\.,ºª°#]+$/u', // Letras, números y caracteres comunes de direcciones
             ],
             'telefono' => [
-                'nullable',
+                ...$contacto,
                 'string',
                 'max:20',
                 'regex:/^\+?[0-9\s\-\(\)]+$/', // Teléfonos internacionales, con paréntesis, espacios o guiones
             ],
             'email' => [
-                'nullable',
+                ...$contacto,
                 'email:rfc,dns', // Validación más estricta (verifica el formato + dominio válido)
                 'max:100',
             ],
             'contacto' => [
-                'nullable',
+                ...$contacto,
                 'string',
                 'max:100',
                 'regex:/^[\pL\s\-\.]+$/u',

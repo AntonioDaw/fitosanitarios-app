@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AdquisicionLoteRequest;
+use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\UnidadProductoRequest;
 use App\Http\Resources\UnidadProductoResource;
 use App\Models\UnidadProducto;
@@ -12,10 +14,9 @@ use Illuminate\Support\Facades\DB;
 class UnidadProductoController extends Controller
 {
     use ApiResponser;
-    public function index(Request $request)
+    public function index(PaginationRequest $request)
     {
-        $perPage = $request->input('per_page', 10);
-        $unidad_productosPaginados= UnidadProducto::paginate($perPage);
+        $unidad_productosPaginados = UnidadProducto::paginate($request->perPage(), page: $request->pageNumber());
         $unidad_productosResource = UnidadProductoResource::collection($unidad_productosPaginados);
 
         return $this->paginatedResponse($unidad_productosResource, $unidad_productosPaginados);
@@ -47,13 +48,9 @@ class UnidadProductoController extends Controller
             'data' => new UnidadProductoResource($unidad_producto)
         ], 201);
     }
-    public function storeLote(Request $request)
+    public function storeLote(AdquisicionLoteRequest $request)
     {
-        $validated = $request->validate([
-            'producto_id' => ['required', 'exists:productos,id'],
-            'proveedor_id' => ['required', 'exists:proveedors,id'],
-            'cantidad' => ['required', 'integer', 'min:1'],
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
 

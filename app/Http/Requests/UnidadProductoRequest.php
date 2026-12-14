@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\IntegerInput;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,25 +24,16 @@ class UnidadProductoRequest extends FormRequest
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
-{
-    if ($this->isMethod('post')) {
-        // Reglas para crear (POST)
-        return [
-            'producto_id' => ['required', 'exists:productos,id'],
-            'proveedor_id' => ['required', 'exists:proveedors,id']
-        ];
-    }
+    {
+        if ($this->isMethod('POST')) {
+            return [
+                'producto_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:productos,id'],
+                'proveedor_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:proveedors,id'],
+            ];
+        }
 
-    if ($this->isMethod('put') || $this->isMethod('patch')) {
-        // Reglas para actualizar (PUT/PATCH) solo estado
-        return [
-            'estado' => ['required', 'integer', Rule::in([0,1,2])],
-        ];
+        return ['estado' => ['bail', 'required', 'integer', new IntegerInput, Rule::in([0, 1, 2])]];
     }
-
-    // Por defecto, no reglas
-    return [];
-}
 
     public function messages(): array
     {

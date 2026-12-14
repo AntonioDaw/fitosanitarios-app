@@ -111,8 +111,13 @@ class ModuleRegressionTest extends TestCase
         $this->getJson('/api/sectores/vacios')->assertOk()->assertJsonMissing(['id' => $sector->id]);
         $this->getJson("/api/sectores/cultivos/{$cultivo->tipo_id}")->assertOk()
             ->assertJsonFragment(['id' => $sector->id, 'esta_plantado' => true]);
+        $this->putJson("/api/cultivos/{$cultivo->id}", ['nombre' => 'Cambio prohibido', 'tipo_id' => $cultivo->tipo_id])
+            ->assertForbidden()->assertJsonStructure(['message']);
+        $this->assertDatabaseHas('cultivos', ['id' => $cultivo->id, 'nombre' => $cultivo->nombre]);
         $this->postJson("/api/cultivos/plantar/{$cultivo->id}", ['sector_id' => $sector->id])->assertBadRequest();
         $this->postJson("/api/tratamientos/{$tratamiento->id}/avanzar")->assertOk()->assertJsonPath('nuevo_estado', 1);
+        $this->deleteJson("/api/tratamientos/{$tratamiento->id}")->assertForbidden()->assertJsonStructure(['error']);
+        $this->assertModelExists($tratamiento);
         $this->getJson('/api/tratamientos/form')->assertOk()
             ->assertJsonFragment(['id' => $tratamiento->id, 'estado' => 1]);
     }

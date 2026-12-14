@@ -2,17 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\LoginRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
     // Login: recibe email y password, devuelve token + usuario
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
         try {
-            $credentials = $request->only('email', 'password');
+            $credentials = $request->validated();
 
             $guard = Auth::guard('api');
             if (!$token = $guard->attempt($credentials)) {
