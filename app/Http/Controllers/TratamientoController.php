@@ -8,6 +8,7 @@ use App\Http\Requests\TratamientoRequest;
 use App\Http\Resources\TratamientoResource;
 use App\Models\Tratamiento;
 use App\Traits\ApiResponser;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class TratamientoController extends Controller
@@ -37,116 +38,118 @@ class TratamientoController extends Controller
 
     public function store(TratamientoRequest $request)
     {
-        $validated = $request->validated();
-        $tratamiento = Tratamiento::create([
-            'tipo_id' => $validated['tipo_id'],
-            'descripcion' => $validated['descripcion'],
-            'estado' => $validated['estado'] ?? 0,
-        ]);
+        return DB::transaction(function () use ($request) {
+            $validated = $request->validated();
+            $tratamiento = Tratamiento::create([
+                'tipo_id' => $validated['tipo_id'],
+                'descripcion' => $validated['descripcion'],
+                'estado' => $validated['estado'] ?? 0,
+            ]);
 
-        $tratamiento->cultivos()->sync($validated['cultivos']);
+            $this->syncRelaciones($tratamiento, $validated);
 
-        $productosSyncData = [];
-        foreach ($validated['productos'] as $producto) {
-            $productosSyncData[$producto['id']] = [
-                'cantidad_por_100_litros' => $producto['cantidad_por_100_litros'],
-            ];
-        }
-        $tratamiento->productos()->sync($productosSyncData);
-
-        return response()->json([
-            'message' => 'Tratamiento creado correctamente',
-            'tratamiento' => $tratamiento->load('cultivos', 'productos'),
-        ], 201);
+            return response()->json([
+                'message' => 'Tratamiento creado correctamente',
+                'tratamiento' => $tratamiento->load('cultivos', 'productos'),
+            ], 201);
+        }, attempts: 3);
     }
 
-    // Actualizar producto
     public function update(TratamientoRequest $request, $id)
     {
+        return DB::transaction(function () use ($request, $id) {
+            $tratamiento = Tratamiento::lockForUpdate()->find($id);
 
-        $tratamiento= Tratamiento::find($id);
+            if (!$tratamiento) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Tratamiento no encontrado'
+                ], 404);
+            }
 
-        if (!$tratamiento) {
-           return response()->json([
-                'status' => 'error',
-                'message' => 'Tratamiento no encontrado'
-            ], 404);
-        }
+            if (Gate::denies('update', $tratamiento)) {
+                return response()->json(['error' => 'No se puede modificar un tratamiento que no está pendiente.'], 403);
+            }
 
-        if (Gate::denies('update', $tratamiento)) {
-            return response()->json(['error' => 'No se puede modificar un tratamiento que no está pendiente.'], 403);
-        }
+            $validated = $request->validated();
 
+            $tratamiento->fill($validated);
 
-        $validated = $request->validated();
+            $tratamiento->save();
 
-        $tratamiento->fill($validated);
-
-        $tratamiento->save();
-
-        $tratamiento->cultivos()->sync($validated['cultivos']);
-
-        $productosSyncData = [];
-        foreach ($validated['productos'] as $producto) {
-            $productosSyncData[$producto['id']] = [
-                'cantidad_por_100_litros' => $producto['cantidad_por_100_litros'],
-            ];
-        }
-        $tratamiento->productos()->sync($productosSyncData);
-        return response()->json([
-            'status' => 'success',
-            'data' => new TratamientoResource($tratamiento)
-        ], 200);
+            $this->syncRelaciones($tratamiento, $validated);
+            return response()->json([
+                'status' => 'success',
+                'data' => new TratamientoResource($tratamiento)
+            ], 200);
+        }, attempts: 3);
     }
 
     public function avanzarEstado($id)
     {
-        $tratamiento = Tratamiento::findOrFail($id);
+        return DB::transaction(function () use ($id) {
+            $tratamiento = Tratamiento::lockForUpdate()->findOrFail($id);
 
-        switch ($tratamiento->estado) {
-            case 0:
-                $tratamiento->estado = 1;
-                break;
-            case 1:
-                $tratamiento->estado = 2;
-                break;
-            case 2:
-                return response()->json([
-                    'message' => 'El tratamiento ya está terminado y no puede avanzar más.'
-                ], 400);
-        }
+            switch ($tratamiento->estado) {
+                case 0:
+                    $tratamiento->estado = 1;
+                    break;
+                case 1:
+                    $tratamiento->estado = 2;
+                    break;
+                case 2:
+                    return response()->json([
+                        'message' => 'El tratamiento ya está terminado y no puede avanzar más.'
+                    ], 400);
+            }
 
-        $tratamiento->save();
+            $tratamiento->save();
 
-        return response()->json([
-            'message' => 'Estado del tratamiento actualizado.',
-            'nuevo_estado' => $tratamiento->estado
-        ]);
+            return response()->json([
+                'message' => 'Estado del tratamiento actualizado.',
+                'nuevo_estado' => $tratamiento->estado
+            ]);
+        }, attempts: 3);
     }
 
     public function destroy($id)
     {
+        return DB::transaction(function () use ($id) {
+            $tratamiento = Tratamiento::lockForUpdate()->find($id);
 
-        $tratamiento = Tratamiento::find($id);
+            if (!$tratamiento) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Tratamiento no encontrado'
+                ], 404);
+            }
 
-        if (!$tratamiento) {
+            if (Gate::denies('delete', $tratamiento)) {
+                return response()->json(['error' => 'No se puede borrar un tratamiento activo, quiza olvidaste finalizarlo.'], 403);
+            }
+
+
+            $tratamiento->delete();
+
             return response()->json([
-                'status' => 'error',
-                'message' => 'Tratamiento no encontrado'
-            ], 404);
+                'status' => 'success',
+                'message' => 'Tratamiento eliminado correctamente'
+            ], 200);
+        }, attempts: 3);
+    }
+
+    /** Sincroniza las dos tablas pivote dentro de la transacción de escritura. */
+    private function syncRelaciones(Tratamiento $tratamiento, array $data): void
+    {
+        $tratamiento->cultivos()->sync($data['cultivos']);
+
+        $productosSyncData = [];
+        foreach ($data['productos'] as $producto) {
+            $productosSyncData[$producto['id']] = [
+                'cantidad_por_100_litros' => $producto['cantidad_por_100_litros'],
+            ];
         }
-
-        if (Gate::denies('delete', $tratamiento)) {
-            return response()->json(['error' => 'No se puede borrar un tratamiento activo, quiza olvidaste finalizarlo.'], 403);
-        }
-
-
-        $tratamiento->delete();
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Tratamiento eliminado correctamente'
-        ], 200);
+        $tratamiento->productos()->sync($productosSyncData);
     }
 
     public function tratamientosTipo(CatalogListRequest $request)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\RegistrarAdquisicion;
 use App\Http\Requests\AdquisicionLoteRequest;
 use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\UnidadProductoRequest;
@@ -37,10 +38,10 @@ class UnidadProductoController extends Controller
         return response()->json(new UnidadProductoResource($unidad_producto), 200);
     }
 
-    public function store(UnidadProductoRequest $request)
+    public function store(UnidadProductoRequest $request, RegistrarAdquisicion $registrar)
     {
-
-        $unidad_producto = UnidadProducto::create($request->validated());
+        $data = $request->validated();
+        $unidad_producto = $registrar((int) $data['producto_id'], (int) $data['proveedor_id'], 1);
 
         return response()->json([
             'status' => 'success',
@@ -48,27 +49,15 @@ class UnidadProductoController extends Controller
             'data' => new UnidadProductoResource($unidad_producto)
         ], 201);
     }
-    public function storeLote(AdquisicionLoteRequest $request)
+    public function storeLote(AdquisicionLoteRequest $request, RegistrarAdquisicion $registrar)
     {
         $validated = $request->validated();
 
-        DB::beginTransaction();
-
         try {
-            for ($i = 0; $i < $validated['cantidad']; $i++) {
-                UnidadProducto::create([
-                    'producto_id' => $validated['producto_id'],
-                    'proveedor_id' => $validated['proveedor_id'],
-                    'estado' => 0,
-                ]);
-            }
-
-            DB::commit();
+            $registrar((int) $validated['producto_id'], (int) $validated['proveedor_id'], (int) $validated['cantidad'], 0);
 
             return response()->json(['message' => 'Unidades registradas correctamente.'], 201);
         } catch (\Exception $e) {
-            DB::rollBack();
-
             return response()->json([
                 'message' => 'Error al registrar las unidades.',
                 'error' => $e->getMessage(),
@@ -78,31 +67,33 @@ class UnidadProductoController extends Controller
 
     public function update(UnidadProductoRequest $request, $id)
     {
-        $unidad_producto = UnidadProducto::find($id);
+        return DB::transaction(function () use ($request, $id) {
+            $unidad_producto = UnidadProducto::lockForUpdate()->find($id);
 
-        if (!$unidad_producto) {
+            if (!$unidad_producto) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Producto no encontrado'
+                ], 404);
+            }
+
+            $validated = $request->validated();
+
+            $unidad_producto->fill($validated);
+
+            if ($unidad_producto->isClean()) {
+                return response()->json([
+                    'status' => 'info',
+                    'message' => 'No se realizaron cambios.'
+                ], 200);
+            }
+
+            $unidad_producto->save();
             return response()->json([
-                'status' => 'error',
-                'message' => 'Producto no encontrado'
-            ], 404);
-        }
-
-        $validated = $request->validated();
-
-        $unidad_producto->fill($validated);
-
-        if ($unidad_producto->isClean()) {
-            return response()->json([
-                'status' => 'info',
-                'message' => 'No se realizaron cambios.'
+                'status' => 'success',
+                'data' => new UnidadProductoResource($unidad_producto)
             ], 200);
-        }
-
-        $unidad_producto->save();
-        return response()->json([
-            'status' => 'success',
-            'data' => new UnidadProductoResource($unidad_producto)
-        ], 200);
+        }, attempts: 3);
     }
 
     public function destroy($id)

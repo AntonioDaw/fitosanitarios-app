@@ -3,8 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Models\Aplicacion;
-use App\Models\Tratamiento;
-use App\Models\UnidadProducto;
 use App\Rules\IntegerInput;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -53,36 +51,6 @@ class AplicacionRequest extends FormRequest
         ];
     }
 
-    /** Comprueba los vínculos de inventario después de validar la estructura de la solicitud. */
-    public function after(): array
-    {
-        return [function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty()) {
-                return;
-            }
-
-            $data = $validator->validated();
-            $productos = Tratamiento::findOrFail($data['tratamiento_id'])
-                ->productos()->pluck('productos.id');
-            $unidades = UnidadProducto::whereKey(array_column($data['unidad_productos'], 'id'))
-                ->get(['id', 'producto_id', 'estado'])->keyBy('id');
-
-            foreach ($data['unidad_productos'] as $index => $item) {
-                $unidad = $unidades->get($item['id']);
-                if ($unidad === null || !$productos->contains($unidad->producto_id)) {
-                    $validator->errors()->add(
-                        "unidad_productos.$index.id",
-                        'La unidad seleccionada no pertenece a un producto del tratamiento.'
-                    );
-                } elseif ($unidad->estado >= $item['estado']) {
-                    $validator->errors()->add(
-                        "unidad_productos.$index.estado",
-                        "No puedes revertir el estado hacia atras."
-                    );
-                }
-            }
-        }];
-    }
     public function messages()
     {
         return [

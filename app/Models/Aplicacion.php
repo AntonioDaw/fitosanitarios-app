@@ -41,28 +41,16 @@ class Aplicacion extends Model
      * con base en los litros de esta aplicación y en la “cantidad_por_100_litros”
      * que tiene el producto dentro del tratamiento.
      *
-     * Devuelve un array: [ producto_id => cantidad_total_usada, ... ]
+     * @return array<int, array{nombre: string, cantidad_total: float}>
      */
-    public function calcularGastoPorProducto()
+    public function calcularGastoPorProducto(): array
     {
         $resultados = [];
-
-        // 1. Obtenemos los litros totales de esta aplicación
         $litros = $this->litros;
-
         $productos = $this->tratamiento->productos;
 
         foreach ($productos as $producto) {
-
-
-            // Buscamos la “cantidad_por_100_litros” que se definió en el tratamiento
-            // entre tratamiento y producto (tabla pivote producto_tratamiento)
-            $cantidadPor100 = $this->tratamiento
-                ->productos()
-                ->where('productos.id', $producto->id)
-                ->first()
-                ->pivot
-                ->cantidad_por_100_litros;
+            $cantidadPor100 = $producto->pivot->cantidad_por_100_litros;
 
             // Cálculo: (litros / 100) * cantidadPor100
             $cantidadUsada = ($litros / 100) * $cantidadPor100;

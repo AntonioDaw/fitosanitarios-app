@@ -28,22 +28,31 @@ class UnidadProducto extends Model
         return $this->belongsTo(Proveedor::class);
     }
 
-    protected static function booted()
+    /** Los seeders y fixtures pueden crear unidades secuencialmente. Las altas HTTP asignan el código bajo bloqueo. */
+    protected static function booted(): void
     {
-        static::creating(function ($unidad) {
-            $fecha = now()->format('Ymd');
-            $proveedorId = $unidad->proveedor_id;
-            $productoId = $unidad->producto_id;
-
-            // Contar cuántas unidades ya existen para ese proveedor, producto y día
-            $count = self::where('proveedor_id', $proveedorId)
-                ->where('producto_id', $productoId)
-                ->whereDate('created_at', now()->toDateString())
-                ->count();
-
-            $correlativo = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
-            $unidad->codigo_interno = "UP-{$proveedorId}-{$productoId}-{$fecha}-{$correlativo}";
+        static::creating(function (UnidadProducto $unidad): void {
+            if ($unidad->codigo_interno === null) {
+                $prefijo = self::prefijoCodigo((int) $unidad->producto_id, (int) $unidad->proveedor_id);
+                $unidad->codigo_interno = $prefijo.str_pad(self::siguienteCorrelativo($prefijo), 3, '0', STR_PAD_LEFT);
+            }
         });
+    }
+
+    public static function prefijoCodigo(int $productoId, int $proveedorId): string
+    {
+        return "UP-{$proveedorId}-{$productoId}-".now()->format('Ymd').'-';
+    }
+
+    /** El máximo de los códigos existentes evita colisiones cuando se elimina una unidad intermedia. */
+    public static function siguienteCorrelativo(string $prefijo): int
+    {
+        $ultimo = self::where('codigo_interno', 'like', $prefijo.'%')
+            ->orderByRaw('LENGTH(codigo_interno) DESC')
+            ->orderByDesc('codigo_interno')
+            ->value('codigo_interno');
+
+        return $ultimo === null ? 1 : (int) substr($ultimo, strlen($prefijo)) + 1;
     }
 
     public function aplicaciones()

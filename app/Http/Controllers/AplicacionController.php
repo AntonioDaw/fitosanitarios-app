@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\PaginationRequest;
+use App\Actions\RegistrarAplicacion;
 use App\Http\Requests\AplicacionRequest;
+use App\Http\Requests\PaginationRequest;
 use App\Http\Resources\AplicacionResource;
 use App\Models\Aplicacion;
-use App\Models\Tratamiento;
-use App\Models\UnidadProducto;
 use App\Traits\ApiResponser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-
+use Illuminate\Validation\ValidationException;
 
 class AplicacionController extends Controller
 {
@@ -38,67 +37,29 @@ class AplicacionController extends Controller
 
         return response()->json(new AplicacionResource($aplicacion), 200);
     }
-    public function store(AplicacionRequest $request)
+    public function store(AplicacionRequest $request, RegistrarAplicacion $registrar)
     {
-
         $data = $request->validated();
-        $tratamiento = Tratamiento::with('productos')->findOrFail($data['tratamiento_id']);
-        $productosTratamientoIds = $tratamiento->productos->pluck('id')->sort()->values();
 
-        $unidadIds = collect($data['unidad_productos'])->pluck('id');
-        $unidadProductos = UnidadProducto::with('producto')
-            ->whereIn('id', $unidadIds)
-            ->get();
-
-        $productosDesdeUnidades = $unidadProductos->pluck('producto.id')->unique()->sort()->values();
-
-
-        if (!$productosTratamientoIds->diff($productosDesdeUnidades)->isEmpty()) {
+        try {
+            $aplicacion = $registrar($data);
+        } catch (ValidationException $exception) {
             return response()->json([
-                'message' => 'Debe incluir al menos una unidad de cada producto del tratamiento.',
-                'respuesta 1' => $data
+                'message' => 'Datos erróneos. Por favor verifica los campos.',
+                'errors' => $exception->errors(),
             ], 422);
         }
 
-
-        $aplicacion = Aplicacion::create([
-            'user_id' => $data['user_id'],
-            'tratamiento_id' => $data['tratamiento_id'],
-            'litros'         => $data['litros'],
-        ]);
-        $gasto = $aplicacion->calcularGastoPorProducto();
-
-        $gastoJson = collect($gasto)->map(function ($item, $productoId) {
-            return [
-                'producto_id' => (int) $productoId,
-                'nombre' => $item['nombre'],
-                'cantidad' => round($item['cantidad_total'], 2),
-            ];
-        })->values();
-
-        $aplicacion->gasto_por_producto = $gastoJson;
-        $aplicacion->save();
-
-        $sectoresConDatos = collect($data['sectors'])->mapWithKeys(function ($item) {
-            return [
-                $item['id'] => ['litros_aplicados' => $item['litros_aplicados']]
-            ];
-        })->toArray();
-
-        $aplicacion->sectores()->sync($sectoresConDatos);
-
-        $aplicacion->unidadesProducto()->sync($unidadIds);
-        foreach ($data['unidad_productos'] as $item) {
-            $unidad = UnidadProducto::findOrFail($item['id']);
-            if($unidad->estado<$item['estado']){
-                $unidad->estado = $item['estado'];
-            }
-
-            $unidad->save();
+        if ($aplicacion === null) {
+            return response()->json([
+                'message' => 'Debe incluir al menos una unidad de cada producto del tratamiento.',
+                'respuesta 1' => $data,
+            ], 422);
         }
+
         return response()->json([
-            'message'    => 'Aplicación registrada correctamente.',
-            'aplicacion' => new  AplicacionResource($aplicacion),
+            'message' => 'Aplicación registrada correctamente.',
+            'aplicacion' => new AplicacionResource($aplicacion),
         ], 201);
     }
 
