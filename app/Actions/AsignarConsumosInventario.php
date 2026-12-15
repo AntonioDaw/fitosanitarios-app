@@ -67,7 +67,8 @@ class AsignarConsumosInventario
                 }
                 if (! $restante->isZero()) {
                     $faltantes[] = [
-                        'consumo_id' => $consumo->id, 'producto_id' => $consumo->producto_id, 'lote_id' => $loteId ?: null,
+                        'consumo_id' => $consumo->id, 'parcela_id' => $consumo->aplicacionParcela->parcela_id,
+                        'producto_id' => $consumo->producto_id, 'lote_id' => $loteId ?: null,
                         'requerida' => (string) $solicitada, 'utilizable' => (string) $solicitada->minus($restante),
                         'faltante' => (string) $restante,
                     ];

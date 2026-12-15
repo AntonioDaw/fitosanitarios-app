@@ -214,7 +214,10 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame([201, 201], array_column($results, 'status'));
         $this->assertSame($version->id, $results[1]['body']['data']['version_id']);
         $this->assertSame('1.000000', $results[1]['body']['data']['productos'][0]['cantidad_total']);
-        $this->assertSame($previa['parcelas'], $results[1]['body']['data']['parcelas']);
+        $confirmada = $results[1]['body']['data']['parcelas'][0];
+        $this->assertIsInt($confirmada['consumos'][0]['consumo_id']);
+        unset($confirmada['consumos'][0]['consumo_id']);
+        $this->assertSame($previa['parcelas'], [$confirmada]);
         $this->assertSame(0, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
     }
 

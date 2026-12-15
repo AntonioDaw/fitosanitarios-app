@@ -291,6 +291,34 @@ class InventoryApplicationsTest extends TestCase
         $this->getJson(self::API.'/inventario/lotes/'.$segunda['lote_id'].'/partidas')->assertForbidden();
     }
 
+    public function test_fifo_shortages_link_each_missing_consumption_to_its_original_parcel(): void
+    {
+        [$admin, $worker, $input, $parcelas] = $this->fixtures();
+        $uri = $this->pendiente($admin, $worker, $input, $parcelas);
+        $aplicacion = $this->getJson($uri)->assertOk()->assertJsonMissingPath('data.costes')->json('data');
+        $this->getJson("$uri/propuesta-consumo")->assertForbidden();
+        $this->actingAs($admin, 'api');
+        $vacia = $this->getJson("$uri/propuesta-consumo")->assertOk()
+            ->assertJsonPath('data.asignaciones', [])->assertJsonCount(4, 'data.faltantes')->json('data.faltantes');
+        $originales = collect($aplicacion['parcelas'])->flatMap(fn ($parcela) => array_map(
+            fn ($consumo) => $consumo + ['parcela_id' => $parcela['parcela_id']], $parcela['consumos'],
+        ))->keyBy('consumo_id');
+        foreach ($vacia as $faltante) {
+            $original = $originales[$faltante['consumo_id']];
+            $this->assertSame($original['parcela_id'], $faltante['parcela_id']);
+            $this->assertSame($original['producto_id'], $faltante['producto_id']);
+            $this->assertSame($original['cantidad'], $faltante['faltante']);
+        }
+        $this->recepcion($input['productos'][0]['producto_id'], 'PARCIAL', '0.5', '12.30');
+        $parcial = $this->getJson("$uri/propuesta-consumo")->assertOk()->json('data');
+        $this->assertSame($parcial['asignaciones'][0]['consumo_id'], $parcial['faltantes'][0]['consumo_id']);
+        $this->assertSame($parcial['asignaciones'][0]['parcela_id'], $parcial['faltantes'][0]['parcela_id']);
+        $this->assertSame('0.500000', $parcial['faltantes'][0]['utilizable']);
+        $this->assertSame('12.30', $parcial['coste_estimado'][0]['coste']);
+        $this->assertDatabaseCount('movimientos_inventario', 1);
+        $this->assertDatabaseHas('partidas_inventario', ['cantidad_disponible' => '0.500000', 'valor_disponible' => '12.30']);
+    }
+
     public function test_manual_lots_require_exact_quantities_and_current_stock_then_cancel_without_return(): void
     {
         [$admin, $worker, $input, $parcelas] = $this->fixtures();
@@ -328,7 +356,9 @@ class InventoryApplicationsTest extends TestCase
         $nuevoPlan = $this->getJson("$otra/propuesta-consumo")->assertOk()->json('data');
         $this->postJson("$otra/aprobar", [
             'modo' => 'manual', 'asignaciones' => [array_replace($linea, ['consumo_id' => $nuevoPlan['asignaciones'][0]['consumo_id']])],
-        ])->assertConflict()->assertJsonPath('code', 'STOCK_INSUFICIENTE')->assertJsonPath('faltantes.0.lote_id', $elegido['lote_id']);
+        ])->assertConflict()->assertJsonPath('code', 'STOCK_INSUFICIENTE')->assertJsonPath('faltantes.0.lote_id', $elegido['lote_id'])
+            ->assertJsonPath('faltantes.0.consumo_id', $nuevoPlan['asignaciones'][0]['consumo_id'])
+            ->assertJsonPath('faltantes.0.parcela_id', $nuevoPlan['asignaciones'][0]['parcela_id']);
         $this->getJson($otra)->assertOk()->assertJsonPath('data.estado', 'pendiente');
         $this->assertDatabaseCount('movimientos_inventario', 3);
     }
@@ -448,7 +478,15 @@ class InventoryApplicationsTest extends TestCase
         }
         $confirmada = $this->postJson(self::API.'/aplicaciones', $entrada + ['huella_previsualizacion' => $previa['huella_previsualizacion']])
             ->assertCreated()->assertJsonPath('data.estado', 'pendiente')->json('data');
-        $this->assertSame($previa['parcelas'], $confirmada['parcelas']);
+        $parcelasConfirmadas = $confirmada['parcelas'];
+        foreach ($parcelasConfirmadas as &$parcelaConfirmada) {
+            foreach ($parcelaConfirmada['consumos'] as &$consumoConfirmado) {
+                unset($consumoConfirmado['consumo_id']);
+            }
+            unset($consumoConfirmado);
+        }
+        unset($parcelaConfirmada);
+        $this->assertSame($previa['parcelas'], $parcelasConfirmadas);
         $this->assertSame($previa['litros_totales'], $confirmada['litros_totales']);
         $this->assertSame(array_column($previa['productos'], 'cantidad_total'), array_column($confirmada['productos'], 'cantidad_total'));
         $this->assertDatabaseCount('movimientos_inventario', 0);

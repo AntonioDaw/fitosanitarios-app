@@ -27,7 +27,7 @@ class AplicacionInventarioResource extends JsonResource
                 'consumos' => $parcela->consumos->map(function ($consumo) use (&$totales): array {
                     $totales[$consumo->producto_id] = ($totales[$consumo->producto_id] ?? BigDecimal::zero())->plus($consumo->cantidad);
 
-                    return ['producto_id' => $consumo->producto_id, 'cantidad' => $consumo->cantidad];
+                    return ['consumo_id' => $consumo->id, 'producto_id' => $consumo->producto_id, 'cantidad' => $consumo->cantidad];
                 })->values(),
             ];
         })->values();
