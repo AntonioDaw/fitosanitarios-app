@@ -15,6 +15,8 @@ class LoteInventario extends Model
 
     public $timestamps = false;
 
+    protected $dateFormat = 'Y-m-d';
+
     protected $fillable = [
         'producto_id',
         'numero_fabricacion',

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +14,8 @@ class Adquisicion extends Model
     protected $table = 'adquisiciones';
 
     public $timestamps = false;
+
+    protected $dateFormat = 'Y-m-d';
 
     protected $fillable = [
         'operacion_id',
@@ -51,5 +55,11 @@ class Adquisicion extends Model
     public function partidas(): HasMany
     {
         return $this->hasMany(PartidaInventario::class, 'adquisicion_id');
+    }
+
+    /** Cociente informativo. La partida conserva el importe total exacto para futuras asignaciones. */
+    public static function costeUnitario(string $precioTotal, string $cantidad): string
+    {
+        return (string) BigDecimal::of($precioTotal)->dividedBy($cantidad, 6, RoundingMode::HALF_UP);
     }
 }

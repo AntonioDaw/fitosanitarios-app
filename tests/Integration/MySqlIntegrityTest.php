@@ -132,6 +132,28 @@ class MySqlIntegrityTest extends TestCase
         }
     }
 
+    public function test_new_concurrent_receipts_share_a_lot_but_keep_independent_costs(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $product = Producto::factory()->create(['estado' => true, 'unidad_base' => 'l']);
+        $provider = $this->provider('00000004A');
+        $base = [
+            'producto_id' => $product->id, 'proveedor_id' => $provider->id, 'numero_lote' => 'CONCURRENTE',
+            'fecha_adquisicion' => now('Europe/Madrid')->toDateString(), 'cantidad' => '1.000001',
+        ];
+        $results = $this->runConcurrently($admin, 'productos', $product->id, [
+            ['POST', '/api/v2/inventario/adquisiciones', $base + ['precio_total' => '1.30']],
+            ['POST', '/api/v2/inventario/adquisiciones', $base + ['precio_total' => '2.30']],
+        ]);
+
+        $this->assertSame([201, 201], array_column($results, 'status'));
+        $this->assertSame($results[0]['body']['data']['lote_id'], $results[1]['body']['data']['lote_id']);
+        $this->assertDatabaseCount('lotes_inventario', 1);
+        $this->assertDatabaseCount('adquisiciones', 2);
+        $this->assertDatabaseCount('movimientos_inventario', 2);
+        $this->assertSame(['1.30', '2.30'], DB::table('partidas_inventario')->orderBy('valor_disponible')->pluck('valor_disponible')->all());
+    }
+
     /** Retiene una fila hasta observar en InnoDB que todos los procesos están esperando su bloqueo. */
     private function runConcurrently(User $actor, string $table, int $id, array $requests): array
     {

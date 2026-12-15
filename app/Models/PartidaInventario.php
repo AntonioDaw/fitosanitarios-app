@@ -13,6 +13,8 @@ class PartidaInventario extends Model
 
     public $timestamps = false;
 
+    protected $dateFormat = 'Y-m-d';
+
     protected $fillable = [
         'lote_id',
         'producto_id',

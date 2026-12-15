@@ -3,6 +3,7 @@
 use App\Http\Controllers\AplicacionController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CultivoController;
+use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\ParcelaController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
@@ -15,6 +16,16 @@ use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
+Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->group(function () {
+    Route::get('/', [InventarioController::class, 'productos'])->name('productos');
+    Route::get('productos/{producto}/lotes', [InventarioController::class, 'lotes'])->whereNumber('producto')->name('lotes');
+    Route::middleware(RoleMiddleware::class)->group(function () {
+        Route::get('lotes/{lote}/partidas', [InventarioController::class, 'partidas'])->whereNumber('lote')->name('partidas');
+        Route::get('adquisiciones', [InventarioController::class, 'adquisiciones'])->name('adquisiciones');
+        Route::post('adquisiciones', [InventarioController::class, 'store']);
+        Route::get('movimientos', [InventarioController::class, 'movimientos'])->name('movimientos');
+    });
+});
 Route::middleware('auth:api')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
