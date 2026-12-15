@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ActualizarIncidenciasInventario;
+use App\Actions\PrepararAplicacionInventario;
 use App\Actions\RegistrarAplicacionPendiente;
 use App\Actions\ResolverAplicacionInventario;
 use App\Enums\EstadoAplicacionInventario;
 use App\Http\Requests\AplicacionPendienteRequest;
 use App\Http\Requests\ConsultaTratamientoAplicacionRequest;
+use App\Http\Requests\ElegibilidadAplicacionRequest;
 use App\Http\Requests\ResolverAplicacionInventarioRequest;
 use App\Http\Resources\AplicacionInventarioResource;
 use App\Models\AplicacionInventario;
@@ -16,6 +18,7 @@ use App\Traits\ApiResponser;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -50,6 +53,22 @@ class AplicacionInventarioController extends Controller
     public function store(AplicacionPendienteRequest $request, RegistrarAplicacionPendiente $registrar): JsonResponse
     {
         return $this->respuesta($registrar($request->validated(), $request->user('api')), 201);
+    }
+
+    public function elegibilidad(ElegibilidadAplicacionRequest $request, int $id, PrepararAplicacionInventario $preparar): JsonResponse
+    {
+        $resultado = $preparar->elegibilidad($id, $request->validated(), $request->pageNumber(), $request->perPage());
+        $pagina = $resultado['pagina'];
+        $respuesta = $this->paginatedResponse(JsonResource::collection($pagina), $pagina);
+
+        return $respuesta->setData($respuesta->getData(true) + ['version' => $resultado['version']]);
+    }
+
+    public function previsualizar(AplicacionPendienteRequest $request, PrepararAplicacionInventario $preparar): JsonResponse
+    {
+        $datos = DB::transaction(fn () => $preparar->preparar($request->validated(), $request->user('api')));
+
+        return response()->json(['status' => 'success', 'data' => $datos]);
     }
 
     public function rechazar(Request $request, AplicacionInventario $aplicacion, ActualizarIncidenciasInventario $incidencias): JsonResponse

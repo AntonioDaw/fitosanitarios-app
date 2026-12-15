@@ -410,6 +410,83 @@ class InventoryApplicationsTest extends TestCase
         $this->assertDatabaseCount('aplicaciones_inventario', 1);
     }
 
+    public function test_worker_previews_mixed_parcels_without_writes_and_registers_the_same_quantities(): void
+    {
+        [$admin, $worker, $input, $parcelas] = $this->fixtures();
+        $this->getJson(self::API.'/tratamientos/1/parcelas-elegibles')->assertUnauthorized();
+        $this->postJson(self::API.'/aplicaciones/previsualizar')->assertUnauthorized();
+        $incompatible = Cultivo::factory()->create(['tipo_id' => $input['tipo_id']]);
+        $parcela = Parcela::findOrFail($parcelas[1]['parcela_id']);
+        $parcela->sectors()->where('numero_sector', 2)->firstOrFail()->cultivos()->sync([$incompatible->id]);
+        $parcela->sectors()->create(['numero_sector' => 3]);
+        $this->travelTo(CarbonImmutable::parse('2025-08-03T08:00:00+02:00'));
+        $this->actingAs($admin, 'api');
+        $tratamiento = $this->postJson(self::API.'/tratamientos', $input)->assertCreated()->json('data');
+        $this->travelTo(CarbonImmutable::parse('2025-08-04T11:00:00+02:00'));
+        $this->postJson(self::API.'/tratamientos/'.$tratamiento['id'].'/finalizar')->assertOk();
+        $this->travelBack();
+        $this->actingAs($worker, 'api');
+        $elegibilidad = self::API.'/tratamientos/'.$tratamiento['id'].'/parcelas-elegibles';
+        $this->getJson("$elegibilidad?".http_build_query([
+            'fecha_realizacion' => '2025-08-03', 'realizada_en' => '2025-08-03T09:00:00+02:00', 'per_page' => 1, 'page' => 2,
+        ]))->assertOk()
+            ->assertJsonPath('version.id', $tratamiento['receta']['id'])->assertJsonPath('pagination.total', 2)
+            ->assertJsonPath('data.0.cobertura_completa', false)
+            ->assertJsonPath('data.0.sectores.0.compatible', true)
+            ->assertJsonPath('data.0.sectores.1.compatible', false)
+            ->assertJsonPath('data.0.sectores.1.plantado', true)
+            ->assertJsonPath('data.0.sectores.2.plantado', false);
+        $this->getJson("$elegibilidad?fecha_realizacion=2025-08-04")->assertUnprocessable()
+            ->assertJsonValidationErrors('realizada_en');
+        $entrada = ['tratamiento_id' => $tratamiento['id'], 'fecha_realizacion' => '2025-08-03',
+            'realizada_en' => '2025-08-03T09:00:00+02:00', 'parcelas' => $parcelas];
+        $previa = $this->postJson(self::API.'/aplicaciones/previsualizar', $entrada)->assertOk()
+            ->assertJsonPath('data.productos.0.unidad_dosis', 'ml/L')->assertJsonPath('data.productos.1.unidad_dosis', 'g/L')
+            ->assertJsonMissingPath('data.costes')->json('data');
+        foreach (['aplicaciones_inventario', 'movimientos_inventario', 'partidas_inventario', 'incidencias_inventario'] as $tabla) {
+            $this->assertDatabaseCount($tabla, 0);
+        }
+        $confirmada = $this->postJson(self::API.'/aplicaciones', $entrada + ['huella_previsualizacion' => $previa['huella_previsualizacion']])
+            ->assertCreated()->assertJsonPath('data.estado', 'pendiente')->json('data');
+        $this->assertSame($previa['parcelas'], $confirmada['parcelas']);
+        $this->assertSame($previa['litros_totales'], $confirmada['litros_totales']);
+        $this->assertSame(array_column($previa['productos'], 'cantidad_total'), array_column($confirmada['productos'], 'cantidad_total'));
+        $this->assertDatabaseCount('movimientos_inventario', 0);
+    }
+
+    public function test_registration_rechecks_the_reviewed_input_recipe_and_eligibility(): void
+    {
+        [$admin, $worker, $input, $parcelas] = $this->fixtures();
+        $this->travelTo(CarbonImmutable::parse('2025-08-02T08:00:00+02:00'));
+        $this->actingAs($admin, 'api');
+        $tratamiento = $this->postJson(self::API.'/tratamientos', $input)->assertCreated()->json('data');
+        $version = $tratamiento['receta']['id'];
+        $this->travelTo(CarbonImmutable::parse('2025-08-03T10:00:00+02:00'));
+        $this->actingAs($worker, 'api');
+        $datos = ['tratamiento_id' => $tratamiento['id'], 'fecha_realizacion' => '2025-08-03', 'parcelas' => $parcelas];
+        $ruta = self::API.'/aplicaciones';
+        $firma = $this->postJson("$ruta/previsualizar", $datos)->assertOk()->json('data.huella_previsualizacion');
+        $this->postJson($ruta, $datos + ['huella_previsualizacion' => $firma, 'observaciones' => 'Modificadas'])->assertConflict()
+            ->assertJsonPath('code', 'PREVISUALIZACION_DESACTUALIZADA');
+        $sector = Sector::where('parcela_id', $parcelas[1]['parcela_id'])->where('numero_sector', 2)->firstOrFail();
+        $sector->cultivos()->detach();
+        $this->postJson($ruta, $datos + ['huella_previsualizacion' => $firma])->assertConflict()
+            ->assertJsonPath('code', 'PREVISUALIZACION_DESACTUALIZADA');
+
+        $this->actingAs($admin, 'api');
+        $input['productos'][0]['dosis_por_litro'] = '4';
+        $segunda = $this->putJson(self::API.'/tratamientos/'.$tratamiento['id'].'/receta', [
+            'version_esperada' => $version, 'productos' => $input['productos'],
+        ])->assertCreated()->json('data.id');
+        $this->actingAs($worker, 'api');
+        $this->postJson($ruta, $datos + ['huella_previsualizacion' => $firma])->assertConflict()
+            ->assertJsonPath('code', 'RECETA_AMBIGUA')->assertJsonPath('versiones_validas.1.id', $segunda);
+        $this->postJson($ruta, $datos + ['version_id' => $segunda, 'huella_previsualizacion' => $firma])->assertConflict()
+            ->assertJsonPath('code', 'PREVISUALIZACION_DESACTUALIZADA');
+        $this->assertDatabaseCount('aplicaciones_inventario', 0);
+        $this->assertDatabaseCount('movimientos_inventario', 0);
+    }
+
     private function pendiente(User $admin, User $worker, array $input, array $parcelas): string
     {
         $this->actingAs($admin, 'api');

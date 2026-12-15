@@ -26,9 +26,11 @@ Route::prefix('v2')->middleware(['auth:api', CuentaActiva::class])->name('invent
     Route::get('tratamientos', [TratamientoInventarioController::class, 'index'])->name('tratamientos');
     Route::get('tratamientos/{id}', [TratamientoInventarioController::class, 'show'])->whereNumber('id');
     Route::get('tratamientos/{id}/versiones', [TratamientoInventarioController::class, 'versiones'])->whereNumber('id')->name('versiones');
+    Route::get('tratamientos/{id}/parcelas-elegibles', [AplicacionInventarioController::class, 'elegibilidad'])->whereNumber('id');
     Route::get('aplicaciones', [AplicacionInventarioController::class, 'index'])->name('aplicaciones');
     Route::get('aplicaciones/{aplicacion}', [AplicacionInventarioController::class, 'show'])->whereNumber('aplicacion');
-    Route::post('aplicaciones', [AplicacionInventarioController::class, 'store']);
+    Route::post('aplicaciones/previsualizar', [AplicacionInventarioController::class, 'previsualizar']);
+    Route::post('aplicaciones', [AplicacionInventarioController::class, 'store'])->name('aplicaciones.registrar');
     Route::post('aplicaciones/{aplicacion}/rechazar', [AplicacionInventarioController::class, 'rechazar'])->whereNumber('aplicacion');
     Route::get('aplicaciones/{aplicacion}/propuesta-consumo', [AplicacionInventarioController::class, 'propuesta'])->whereNumber('aplicacion');
     Route::post('aplicaciones/{aplicacion}/aprobar', [AplicacionInventarioController::class, 'aprobar'])

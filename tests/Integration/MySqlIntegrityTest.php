@@ -196,21 +196,25 @@ class MySqlIntegrityTest extends TestCase
         $sector = $parcela->sectors()->create(['numero_sector' => 1]);
         $sector->cultivos()->attach($cultivo);
         $realizada = now('Europe/Madrid')->subHour();
+        $datos = [
+            'tratamiento_id' => $tratamiento->id, 'fecha_realizacion' => $realizada->toDateString(),
+            'realizada_en' => $realizada->format('Y-m-d\TH:i:sP'),
+            'parcelas' => [['parcela_id' => $parcela->id, 'cobertura' => 'completa',
+                'sectores_ids' => [$sector->id], 'litros_agua' => '1000']],
+        ];
+        $this->actingAs($admin, 'api');
+        $previa = $this->postJson('/api/v2/aplicaciones/previsualizar', $datos)->assertOk()->json('data');
         $results = $this->runConcurrently($admin, 'tratamientos', $tratamiento->id, [
             ['PUT', "/api/v2/tratamientos/{$tratamiento->id}/receta", [
                 'version_esperada' => $version->id, 'productos' => [['producto_id' => $producto->id, 'dosis_por_litro' => '2']],
             ]],
-            ['POST', '/api/v2/aplicaciones', [
-                'tratamiento_id' => $tratamiento->id, 'fecha_realizacion' => $realizada->toDateString(),
-                'realizada_en' => $realizada->format('Y-m-d\TH:i:sP'),
-                'parcelas' => [['parcela_id' => $parcela->id, 'cobertura' => 'completa',
-                    'sectores_ids' => [$sector->id], 'litros_agua' => '1000']],
-            ]],
+            ['POST', '/api/v2/aplicaciones', $datos + ['huella_previsualizacion' => $previa['huella_previsualizacion']]],
         ]);
 
         $this->assertSame([201, 201], array_column($results, 'status'));
         $this->assertSame($version->id, $results[1]['body']['data']['version_id']);
         $this->assertSame('1.000000', $results[1]['body']['data']['productos'][0]['cantidad_total']);
+        $this->assertSame($previa['parcelas'], $results[1]['body']['data']['parcelas']);
         $this->assertSame(0, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
     }
 
