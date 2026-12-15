@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin \App\Models\Producto */
 class ProductoResource extends JsonResource
 {
     /**
@@ -20,9 +21,9 @@ class ProductoResource extends JsonResource
             'sustancia_activa' => $this->sustancia_activa,
             'presentacion' => $this->presentacion,
             'uso' => $this->uso,
-            'precio' => $this->precio,
+            'precio' => $request->user('api')?->role === 'admin' ? $this->precio : null,
             'estado' => $this->estado,
-            'cantidad_por_100_litros' => $this->pivot ? $this->pivot->cantidad_por_100_litros : null,
+            'cantidad_por_100_litros' => $this->pivot?->getAttribute('cantidad_por_100_litros'),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
 

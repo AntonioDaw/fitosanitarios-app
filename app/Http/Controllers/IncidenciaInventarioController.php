@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Validation\Rule;
 
 class IncidenciaInventarioController extends Controller
@@ -72,6 +73,7 @@ class IncidenciaInventarioController extends Controller
         return response()->json(['status' => 'success', 'data' => ['marcadas' => $total]]);
     }
 
+    /** @return MorphMany<DatabaseNotification, \App\Models\User> */
     private function buzon(Request $request): MorphMany
     {
         $usuario = $request->user('api');

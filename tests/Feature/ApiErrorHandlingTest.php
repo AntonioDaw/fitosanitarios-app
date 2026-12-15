@@ -52,7 +52,7 @@ class ApiErrorHandlingTest extends TestCase
         $provider = $this->provider();
         DB::unprepared("CREATE TEMP TRIGGER fail_second_batch_unit BEFORE INSERT ON unidad_productos
             WHEN NEW.codigo_interno LIKE '%-002' BEGIN SELECT RAISE(ABORT, 'fixture-private-value'); END");
-        Log::spy();
+        $log = Log::spy();
 
         $response = $this->postJson('/api/unidadproductos/lote', [
             'producto_id' => $product->id, 'proveedor_id' => $provider->id, 'cantidad' => 2,
@@ -61,7 +61,10 @@ class ApiErrorHandlingTest extends TestCase
             'error' => 'Error interno del servidor',
         ])->assertHeader('X-Error-Id');
         $id = $response->headers->get('X-Error-Id');
-        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context) =>
+        // Mockery devuelve un verificador cuando el nombre del método ya se ha indicado.
+        /** @var \Mockery\VerificationDirector $errores */
+        $errores = $log->shouldHaveReceived('error');
+        $errores->once()->withArgs(fn (string $message, array $context) =>
             $message === 'Fallo de la API.'
             && $context === [
                 'error_id' => $id,

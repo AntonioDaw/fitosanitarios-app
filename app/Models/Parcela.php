@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 class Parcela extends Model
 {
     use HasFactory;
     protected $fillable = ['nombre', 'numero_parcela', 'area'];
-    public function sectors()
+    /** @return HasMany<Sector, $this> */
+    public function sectors(): HasMany
     {
         return $this->hasMany(Sector::class);
     }

@@ -46,26 +46,31 @@ class PartidaInventario extends Model
         ];
     }
 
+    /** @return BelongsTo<LoteInventario, $this> */
     public function lote(): BelongsTo
     {
         return $this->belongsTo(LoteInventario::class, 'lote_id');
     }
 
+    /** @return BelongsTo<Producto, $this> */
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
     }
 
+    /** @return BelongsTo<Adquisicion, $this> */
     public function adquisicion(): BelongsTo
     {
         return $this->belongsTo(Adquisicion::class, 'adquisicion_id');
     }
 
+    /** @return BelongsTo<OperacionInventario, $this> */
     public function operacionOrigen(): BelongsTo
     {
         return $this->belongsTo(OperacionInventario::class, 'operacion_origen_id');
     }
 
+    /** @return HasMany<MovimientoInventario, $this> */
     public function movimientos(): HasMany
     {
         return $this->hasMany(MovimientoInventario::class, 'partida_id');

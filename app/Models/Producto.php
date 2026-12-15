@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Enums\UnidadBaseInventario;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property-read \Illuminate\Database\Eloquent\Relations\Pivot|null $pivot Datos añadidos al cargar un tratamiento. */
 class Producto extends Model
 {
     /** @use HasFactory<\Database\Factories\ProductoFactory> */
@@ -36,18 +38,21 @@ class Producto extends Model
         'estado' => true,
     ];
 
-    public function unidad_productos()
+    /** @return HasMany<UnidadProducto, $this> */
+    public function unidad_productos(): HasMany
     {
         return $this->hasMany(UnidadProducto::class);
     }
 
-    public function tratamientos()
+    /** @return BelongsToMany<Tratamiento, $this> */
+    public function tratamientos(): BelongsToMany
     {
         return $this->belongsToMany(Tratamiento::class)
             ->withPivot('cantidad_por_100_litros')
             ->withTimestamps();
     }
 
+    /** @return HasMany<LoteInventario, $this> */
     public function lotesInventario(): HasMany
     {
         return $this->hasMany(LoteInventario::class, 'producto_id');

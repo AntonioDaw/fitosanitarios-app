@@ -19,7 +19,7 @@ class SectorFactory extends Factory
     {
         return [
             // Asocia con una parcela existente o crea una nueva
-            'parcela_id' => Parcela::inRandomOrder()->first()?->id ?? Parcela::factory(),
+            'parcela_id' => Parcela::inRandomOrder()->value('id') ?? Parcela::factory(),
             'numero_sector' => $this->faker->numberBetween(1, 4)
         ];
     }

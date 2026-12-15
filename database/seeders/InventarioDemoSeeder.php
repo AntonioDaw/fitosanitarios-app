@@ -103,6 +103,7 @@ class InventarioDemoSeeder extends Seeder
             $secondApproval = $this->operation($admin, TipoOperacionInventario::Aprobacion, $today->subDays(5), 'Aprobación de demostración', $annulled);
             $liquidDebit = $this->movement($secondApproval, $second, '-1.500000', '-12.00', $annulledLiquid);
             $solidDebit = $this->movement($secondApproval, $solidStock, '-1.000000', '-4.00', $annulledSolid);
+            $annulled->update(['estado_flujo' => EstadoAplicacionInventario::Aprobada]);
             $reversal = $this->operation($admin, TipoOperacionInventario::Anulacion, $today->subDays(4), 'Reintegro de demostración', $annulled);
             $this->movement($reversal, $second, '1.500000', '12.00', $annulledLiquid, $liquidDebit);
             $this->movement($reversal, $solidStock, '1.000000', '4.00', $annulledSolid, $solidDebit);
@@ -214,7 +215,7 @@ class InventarioDemoSeeder extends Seeder
         $part = $lot->partidas()->create([
             'producto_id' => $lot->producto_id, 'adquisicion_id' => $receipt?->id, 'operacion_origen_id' => $origin->id,
             'fecha_fifo' => $receipt?->fecha_adquisicion?->toDateString() ?? $date->toDateString(),
-            'moneda' => $receipt?->moneda ?? 'EUR', 'cantidad_disponible' => $quantity, 'valor_disponible' => $value,
+            'moneda' => $receipt->moneda ?? 'EUR', 'cantidad_disponible' => $quantity, 'valor_disponible' => $value,
             'coste_unitario_indicado' => $unitCost,
         ]);
         $this->movement($origin, $part, $quantity, $value);

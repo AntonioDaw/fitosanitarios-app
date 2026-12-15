@@ -40,6 +40,7 @@ class EnviarAvisosInventario extends Command
         return self::SUCCESS;
     }
 
+    /** @return Builder<EntregaIncidencia> */
     private function pendientes(): Builder
     {
         return EntregaIncidencia::where('canal', 'mail')->where('estado', Estado::Pendiente)

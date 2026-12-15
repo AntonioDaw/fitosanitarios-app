@@ -31,21 +31,25 @@ class MovimientoInventario extends Model
         ];
     }
 
+    /** @return BelongsTo<OperacionInventario, $this> */
     public function operacion(): BelongsTo
     {
         return $this->belongsTo(OperacionInventario::class, 'operacion_id');
     }
 
+    /** @return BelongsTo<PartidaInventario, $this> */
     public function partida(): BelongsTo
     {
         return $this->belongsTo(PartidaInventario::class, 'partida_id');
     }
 
+    /** @return BelongsTo<AplicacionInventarioConsumo, $this> */
     public function consumo(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventarioConsumo::class, 'consumo_id');
     }
 
+    /** @return BelongsTo<MovimientoInventario, $this> */
     public function movimientoRevertido(): BelongsTo
     {
         return $this->belongsTo(MovimientoInventario::class, 'movimiento_revertido_id');

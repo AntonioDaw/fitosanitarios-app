@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Model;
 
 class Aplicacion extends Model
@@ -16,19 +18,22 @@ class Aplicacion extends Model
         'litros',
     ];
 
-    public function tratamiento()
+    /** @return BelongsTo<Tratamiento, $this> */
+    public function tratamiento(): BelongsTo
     {
         return $this->belongsTo(Tratamiento::class);
     }
 
-    public function sectores()
+    /** @return BelongsToMany<Sector, $this> */
+    public function sectores(): BelongsToMany
     {
         return $this->belongsToMany(Sector::class)
             ->withPivot('litros_aplicados');
     }
 
 
-    public function unidadesProducto()
+    /** @return BelongsToMany<UnidadProducto, $this> */
+    public function unidadesProducto(): BelongsToMany
     {
         return $this->belongsToMany(
             UnidadProducto::class,
@@ -50,7 +55,7 @@ class Aplicacion extends Model
         $productos = $this->tratamiento->productos;
 
         foreach ($productos as $producto) {
-            $cantidadPor100 = $producto->pivot->cantidad_por_100_litros;
+            $cantidadPor100 = $producto->pivot?->getAttribute('cantidad_por_100_litros');
 
             // Cálculo: (litros / 100) * cantidadPor100
             $cantidadUsada = ($litros / 100) * $cantidadPor100;
@@ -69,7 +74,8 @@ class Aplicacion extends Model
         return $resultados;
     }
 
-    public function user()
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }

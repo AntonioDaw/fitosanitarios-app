@@ -36,11 +36,13 @@ class EntregaIncidencia extends Model
         ];
     }
 
+    /** @return BelongsTo<IncidenciaInventario, $this> */
     public function incidencia(): BelongsTo
     {
         return $this->belongsTo(IncidenciaInventario::class, 'incidencia_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function destinatario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'destinatario_id');

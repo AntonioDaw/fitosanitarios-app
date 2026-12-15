@@ -18,11 +18,13 @@ class AplicacionInventarioSector extends Model
         'sector_id',
     ];
 
+    /** @return BelongsTo<AplicacionInventarioParcela, $this> */
     public function aplicacionParcela(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventarioParcela::class, 'aplicacion_parcela_id');
     }
 
+    /** @return BelongsTo<Sector, $this> */
     public function sector(): BelongsTo
     {
         return $this->belongsTo(Sector::class, 'sector_id');

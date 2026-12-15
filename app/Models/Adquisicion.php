@@ -37,21 +37,25 @@ class Adquisicion extends Model
         ];
     }
 
+    /** @return BelongsTo<OperacionInventario, $this> */
     public function operacion(): BelongsTo
     {
         return $this->belongsTo(OperacionInventario::class, 'operacion_id');
     }
 
+    /** @return BelongsTo<LoteInventario, $this> */
     public function lote(): BelongsTo
     {
         return $this->belongsTo(LoteInventario::class, 'lote_id');
     }
 
+    /** @return BelongsTo<Proveedor, $this> */
     public function proveedor(): BelongsTo
     {
         return $this->belongsTo(Proveedor::class, 'proveedor_id');
     }
 
+    /** @return HasMany<PartidaInventario, $this> */
     public function partidas(): HasMany
     {
         return $this->hasMany(PartidaInventario::class, 'adquisicion_id');

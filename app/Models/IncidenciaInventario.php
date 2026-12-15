@@ -41,11 +41,13 @@ class IncidenciaInventario extends Model
         ];
     }
 
+    /** @return BelongsTo<Producto, $this> */
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
     }
 
+    /** @return HasMany<EntregaIncidencia, $this> */
     public function entregas(): HasMany
     {
         return $this->hasMany(EntregaIncidencia::class, 'incidencia_id');

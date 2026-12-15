@@ -4,15 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\JsonResponse;
+use Tymon\JWTAuth\JWTGuard;
 
 class AuthController extends Controller
 {
-    // Login: recibe email y password, devuelve token + usuario
-    public function login(LoginRequest $request)
+    public function login(LoginRequest $request): JsonResponse
     {
         $credentials = $request->validated();
 
-        $guard = Auth::guard('api');
+        $guard = $this->jwt();
         if (!$token = $guard->attempt($credentials)) {
             return response()->json(['error' => 'Credenciales inválidas'], 401)
                 ->header('Cache-Control', 'no-store');
@@ -28,9 +29,9 @@ class AuthController extends Controller
     }
 
     /** Expone la identidad vigente y la expiración real del JWT, en segundos Unix. */
-    public function me()
+    public function me(): JsonResponse
     {
-        $guard = Auth::guard('api');
+        $guard = $this->jwt();
 
         return response()->json([
             'id' => $guard->user()->id,
@@ -40,10 +41,20 @@ class AuthController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function logout()
+    public function logout(): JsonResponse
     {
-        Auth::guard('api')->logout();
+        $this->jwt()->logout();
         return response()->json(['message' => 'Sesión cerrada']);
+    }
+
+    private function jwt(): JWTGuard
+    {
+        $guard = Auth::guard('api');
+        if (!$guard instanceof JWTGuard) {
+            throw new \LogicException('El guard de la API debe usar JWT.');
+        }
+
+        return $guard;
     }
 }
 

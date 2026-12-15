@@ -6,6 +6,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin \App\Models\AplicacionInventario */
 class AplicacionInventarioResource extends JsonResource
 {
     public const RELACIONES = ['parcelas.sectores', 'parcelas.consumos', 'productos',

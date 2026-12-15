@@ -12,6 +12,7 @@
 !composer.json
 !composer.lock
 !phpunit.xml
+!phpstan.neon.dist
 !package.json
 !vite.config.js
 **/.env*

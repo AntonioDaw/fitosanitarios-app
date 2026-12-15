@@ -199,6 +199,49 @@ class InventoryMaintenanceTest extends TestCase
         }
     }
 
+    public function test_the_complete_cycle_reconciles_the_ledger_and_keeps_costs_out_of_worker_reads(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin'])->refresh();
+        $worker = User::factory()->create(['role' => 'user']);
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true, 'precio' => 42]);
+        $this->actingAs($admin, 'api');
+        $compra = $this->recepcion($producto, 'CICLO', '2', '7.25');
+        $minimo = self::API."/productos/{$producto->id}/stock-minimo";
+        $this->patchJson($minimo, ['stock_minimo' => '1.50'])->assertOk();
+        $id = $this->pendiente($admin, $worker, $producto);
+        $this->getJson("/api/productos/{$producto->id}")->assertOk()->assertJsonPath('precio', null);
+        $this->getJson('/api/productos?sort_by=precio')->assertUnprocessable()->assertJsonValidationErrors('sort_by');
+        $this->getJson('/api/listaproductos')->assertOk()->assertJsonPath('data.0.precio', null);
+        $this->getJson(self::API.'/adquisiciones')->assertForbidden();
+        $this->getJson(self::API.'/movimientos')->assertForbidden();
+        $this->getJson(self::API."/lotes/{$compra['lote_id']}/partidas")->assertForbidden();
+        $this->getJson(self::API."?producto_id={$producto->id}")->assertOk()
+            ->assertJsonPath('data.0.stock_tras_aprobacion', '1.000000')->assertJsonMissingPath('data.0.valoraciones');
+
+        $this->actingAs($admin, 'api');
+        $this->assertSame(42.0, (float) $this->getJson("/api/productos/{$producto->id}")->assertOk()->json('precio'));
+        $this->postJson("/api/v2/aplicaciones/$id/aprobar", ['modo' => 'fifo'])->assertOk()
+            ->assertJsonPath('data.costes.total.0.coste', '3.63');
+        $this->postJson("/api/v2/aplicaciones/$id/anular", ['modalidad' => 'con_reintegro', 'motivo' => 'Conciliación'])
+            ->assertOk()->assertJsonPath('data.costes.total.0.coste', '3.63');
+        $lote = self::API."/lotes/{$compra['lote_id']}";
+        $version = $this->getJson(self::API."/productos/{$producto->id}/lotes")->assertOk()->json('data.0.saldo_version');
+        $this->postJson("$lote/ajustes", ['saldo_version' => $version, 'existencia_fisica' => '1.5', 'motivo' => 'Recuento'])
+            ->assertCreated()->assertJsonPath('data.movimientos.0.valor_delta', '-1.81');
+        $this->postJson("$lote/baja", ['motivo' => 'Deterioro', 'cantidad' => '0.5'])->assertCreated()
+            ->assertJsonPath('data.movimientos.0.valor_delta', '-1.81');
+        $this->getJson(self::API.'/notificaciones/no-leidas')->assertOk()->assertJsonPath('data.no_leidas', 2);
+        $this->assertDatabaseCount('incidencias_inventario', 2);
+        $partida = \App\Models\PartidaInventario::findOrFail($compra['partida_id']);
+        $libro = $partida->movimientos()->get();
+        $this->assertCount(5, $libro);
+        foreach (['cantidad' => 6, 'valor' => 2] as $campo => $decimales) {
+            $suma = \Brick\Math\BigDecimal::sum('0', ...$libro->pluck($campo.'_delta')->all());
+            $this->assertSame($partida->getAttribute($campo.'_disponible'), (string) $suma->toScale($decimales));
+        }
+        $this->assertSame('3.63', $partida->valor_disponible);
+    }
+
     private function recepcion(Producto $producto, string $lote, string $cantidad, string $valor, bool $caducada = false, bool $caducaHoy = false): array
     {
         $proveedor = Proveedor::firstOrCreate(['nif' => 'MANT-TEST'], [

@@ -28,21 +28,25 @@ class AplicacionInventarioParcela extends Model
         ];
     }
 
+    /** @return BelongsTo<AplicacionInventario, $this> */
     public function aplicacion(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventario::class, 'aplicacion_id');
     }
 
+    /** @return BelongsTo<Parcela, $this> */
     public function parcela(): BelongsTo
     {
         return $this->belongsTo(Parcela::class, 'parcela_id');
     }
 
+    /** @return HasMany<AplicacionInventarioSector, $this> */
     public function sectores(): HasMany
     {
         return $this->hasMany(AplicacionInventarioSector::class, 'aplicacion_parcela_id');
     }
 
+    /** @return HasMany<AplicacionInventarioConsumo, $this> */
     public function consumos(): HasMany
     {
         return $this->hasMany(AplicacionInventarioConsumo::class, 'aplicacion_parcela_id');

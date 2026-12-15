@@ -30,7 +30,7 @@ class RegistrarAdquisicion
             }
 
             $crearUnidad = fn (int $numero) => UnidadProducto::create($atributos + [
-                'codigo_interno' => $prefijo.str_pad($numero, 3, '0', STR_PAD_LEFT),
+                'codigo_interno' => $prefijo.str_pad((string) $numero, 3, '0', STR_PAD_LEFT),
             ]);
 
             $primera = $crearUnidad($correlativo);

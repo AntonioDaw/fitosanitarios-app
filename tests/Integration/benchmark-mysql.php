@@ -25,7 +25,11 @@ if (!$app->environment('testing') || DB::connection()->getDriverName() !== 'mysq
 
 Carbon::setTestNow('2026-12-14 12:00:00');
 $admin = User::create(['name' => 'Benchmark', 'email' => 'benchmark@example.test', 'password' => 'fixture', 'role' => 'admin']);
-$token = auth('api')->login($admin);
+$guard = auth('api');
+if (!$guard instanceof \Tymon\JWTAuth\JWTGuard) {
+    throw new LogicException('El benchmark requiere el guard JWT.');
+}
+$token = $guard->login($admin);
 
 DB::transaction(function () use ($admin): void {
     DB::table('tipos')->insert(['id' => 1, 'nombre' => 'Tipo de prueba', 'icono' => 'prueba.png']);

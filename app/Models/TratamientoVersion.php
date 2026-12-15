@@ -36,21 +36,25 @@ class TratamientoVersion extends Model
         ];
     }
 
+    /** @return BelongsTo<Tratamiento, $this> */
     public function tratamiento(): BelongsTo
     {
         return $this->belongsTo(Tratamiento::class, 'tratamiento_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
     }
 
+    /** @return HasMany<TratamientoVersionProducto, $this> */
     public function productos(): HasMany
     {
         return $this->hasMany(TratamientoVersionProducto::class, 'version_id');
     }
 
+    /** @return HasMany<AplicacionInventario, $this> */
     public function aplicaciones(): HasMany
     {
         return $this->hasMany(AplicacionInventario::class, 'version_id');

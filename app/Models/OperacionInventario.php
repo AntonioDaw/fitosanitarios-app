@@ -33,16 +33,19 @@ class OperacionInventario extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
     }
 
+    /** @return BelongsTo<AplicacionInventario, $this> */
     public function aplicacion(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventario::class, 'aplicacion_id');
     }
 
+    /** @return HasMany<MovimientoInventario, $this> */
     public function movimientos(): HasMany
     {
         return $this->hasMany(MovimientoInventario::class, 'operacion_id');

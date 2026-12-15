@@ -59,7 +59,7 @@ class RegistrarAplicacion
                     'producto_id' => (int) $productoId,
                     'nombre' => $item['nombre'],
                     'cantidad' => round($item['cantidad_total'], 2),
-                ])->values();
+                ])->values()->all();
             $aplicacion->save();
 
             $sectores = collect($data['sectors'])->mapWithKeys(fn ($item) => [

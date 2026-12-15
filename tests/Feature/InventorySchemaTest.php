@@ -45,9 +45,9 @@ class InventorySchemaTest extends TestCase
         $this->assertDatabaseCount('unidad_productos', 0);
 
         $lot = LoteInventario::where('numero_fabricacion', 'DEMO-LIQ-A')->firstOrFail();
-        $this->assertSame(['20.00', '64.00'], $lot->adquisiciones()->orderBy('id')->get()->pluck('precio_total')->all());
+        $this->assertSame(['20.00', '64.00'], $lot->adquisiciones()->orderBy('id')->pluck('precio_total')->all());
         $this->assertSame(2, $lot->adquisiciones()->distinct()->count('proveedor_id'));
-        $this->assertSame(['0.000000', '7.000000'], $lot->partidas()->orderBy('id')->get()->pluck('cantidad_disponible')->all());
+        $this->assertSame(['0.000000', '7.000000'], $lot->partidas()->orderBy('id')->pluck('cantidad_disponible')->all());
         $this->assertSame('6.000000', PartidaInventario::whereNull('adquisicion_id')->sole()->coste_unitario_indicado);
 
         foreach (PartidaInventario::all() as $part) {
@@ -124,6 +124,8 @@ class InventorySchemaTest extends TestCase
         $this->rejected(fn () => $movement->consumo->aplicacionParcela->sectores()->firstOrFail()->sector->delete());
         $this->rejected(fn () => $movement->consumo->aplicacion->delete());
         $this->rejected(fn () => $movement->consumo->aplicacion->update(['fecha_realizacion' => '2025-01-01']));
+        $this->rejected(fn () => $movement->consumo->aplicacion->update(['estado_flujo' => 'pendiente']));
+        $this->rejected(fn () => AplicacionInventario::where('estado_flujo', 'pendiente')->firstOrFail()->update(['estado_flujo' => 'aprobada']));
         $this->rejected(fn () => $movement->consumo->lineaProducto->update(['dosis_por_litro' => '1.000000']));
         $incident = IncidenciaInventario::firstOrFail();
         $this->rejected(fn () => $incident->replicate(['producto_abierto_id'])->save());
@@ -173,7 +175,7 @@ class InventorySchemaTest extends TestCase
         $application = AplicacionInventario::factory()->for($version, 'version')->create()->refresh();
         $this->assertSame($version->tratamiento_id, $application->tratamiento_id);
         $this->assertSame(EstadoAplicacionInventario::Pendiente, $application->estado_flujo);
-        $this->assertNotNull($application->registrada_en);
+        $this->assertNotEmpty($application->getRawOriginal('registrada_en'));
         $this->rejected(fn () => $application->productos()->create([
             'version_id' => $version->id,
             ...array_replace($line, ['dosis_por_litro' => '2.000000']),

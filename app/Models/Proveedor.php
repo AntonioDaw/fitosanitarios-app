@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -28,7 +29,8 @@ class Proveedor extends Model
         'estado' => true,
     ];
 
-    public function unidades()
+    /** @return HasMany<UnidadProducto, $this> */
+    public function unidades(): HasMany
     {
         return $this->hasMany(UnidadProducto::class);
     }

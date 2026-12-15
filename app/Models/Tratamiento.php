@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/** @property-read CarbonImmutable|null $inventario_finalizado_en */
 class Tratamiento extends Model
 {
     /** @use HasFactory<\Database\Factories\TratamientoFactory> */
@@ -19,32 +22,38 @@ class Tratamiento extends Model
         'estado',
     ];
 
+    /** @return Attribute<CarbonImmutable|null, never> */
     protected function inventarioFinalizadoEn(): Attribute
     {
         return Attribute::get(fn (?string $value) => $value === null ? null : CarbonImmutable::parse($value, 'UTC'));
     }
 
-    public function cultivos()
+    /** @return BelongsToMany<Cultivo, $this> */
+    public function cultivos(): BelongsToMany
     {
         return $this->belongsToMany(Cultivo::class);
     }
-    public function productos()
+    /** @return BelongsToMany<Producto, $this> */
+    public function productos(): BelongsToMany
     {
         return $this->belongsToMany(Producto::class)
             ->withPivot('cantidad_por_100_litros')
             ->withTimestamps();
     }
 
-    public function tipo()
+    /** @return BelongsTo<Tipo, $this> */
+    public function tipo(): BelongsTo
     {
         return $this->belongsTo(Tipo::class, 'tipo_id');
     }
 
+    /** @return HasMany<TratamientoVersion, $this> */
     public function versionesInventario(): HasMany
     {
         return $this->hasMany(TratamientoVersion::class, 'tratamiento_id');
     }
 
+    /** @return HasOne<TratamientoVersion, $this> */
     public function recetaVigente(): HasOne
     {
         return $this->hasOne(TratamientoVersion::class, 'tratamiento_id')->ofMany('numero', 'max');

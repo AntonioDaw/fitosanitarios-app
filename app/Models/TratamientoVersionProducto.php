@@ -29,11 +29,13 @@ class TratamientoVersionProducto extends Model
         ];
     }
 
+    /** @return BelongsTo<TratamientoVersion, $this> */
     public function version(): BelongsTo
     {
         return $this->belongsTo(TratamientoVersion::class, 'version_id');
     }
 
+    /** @return BelongsTo<Producto, $this> */
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');

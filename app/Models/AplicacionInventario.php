@@ -9,7 +9,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** El registro UTC lo genera la base. El día de realización es civil y su instante UTC puede quedar sin especificar. */
+/**
+ * El registro UTC lo genera la base. El día de realización es civil.
+ *
+ * @property-read \Carbon\CarbonImmutable $fecha_realizacion
+ * @property-write string $fecha_realizacion
+ * @property-read \Carbon\CarbonImmutable|null $rechazada_en
+ * @property-read int|null $rechazada_por
+ * @property-read string|null $motivo_rechazo
+ * @property-read string|null $observaciones
+ */
 class AplicacionInventario extends Model
 {
     use HasFactory;
@@ -44,42 +53,53 @@ class AplicacionInventario extends Model
         ];
     }
 
-    /** La fecha civil se persiste sin hora ni conversión de zona. */
+    /**
+     * La fecha civil se persiste sin hora ni conversión de zona.
+     *
+     * @return Attribute<never, string>
+     */
     protected function fechaRealizacion(): Attribute
     {
         return Attribute::make(set: fn ($value) => $this->asDateTime($value)->format('Y-m-d'));
     }
 
+    /** @return BelongsTo<Tratamiento, $this> */
     public function tratamiento(): BelongsTo
     {
         return $this->belongsTo(Tratamiento::class, 'tratamiento_id');
     }
 
+    /** @return BelongsTo<TratamientoVersion, $this> */
     public function version(): BelongsTo
     {
         return $this->belongsTo(TratamientoVersion::class, 'version_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function autor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'autor_id');
     }
 
+    /** @return HasMany<AplicacionInventarioParcela, $this> */
     public function parcelas(): HasMany
     {
         return $this->hasMany(AplicacionInventarioParcela::class, 'aplicacion_id');
     }
 
+    /** @return HasMany<AplicacionInventarioProducto, $this> */
     public function productos(): HasMany
     {
         return $this->hasMany(AplicacionInventarioProducto::class, 'aplicacion_id');
     }
 
+    /** @return HasMany<AplicacionInventarioConsumo, $this> */
     public function consumos(): HasMany
     {
         return $this->hasMany(AplicacionInventarioConsumo::class, 'aplicacion_id');
     }
 
+    /** @return HasMany<OperacionInventario, $this> */
     public function operaciones(): HasMany
     {
         return $this->hasMany(OperacionInventario::class, 'aplicacion_id');

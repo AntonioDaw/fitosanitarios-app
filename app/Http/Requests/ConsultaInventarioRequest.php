@@ -15,6 +15,7 @@ class ConsultaInventarioRequest extends PaginationRequest
             'inventario.partidas' => ['id', 'fecha_fifo', 'cantidad_disponible'],
             'inventario.adquisiciones' => ['id', 'fecha_adquisicion', 'cantidad', 'precio_total'],
             'inventario.movimientos' => ['id', 'ocurrida_en', 'cantidad_delta', 'valor_delta'],
+            default => throw new \LogicException('Falta configurar la ordenación de inventario.'),
         };
 
         return parent::rules() + [
@@ -39,6 +40,7 @@ class ConsultaInventarioRequest extends PaginationRequest
             ] + ($this->routeIs('inventario.movimientos')
                 ? ['tipo' => ['sometimes', Rule::enum(TipoOperacionInventario::class)]]
                 : ['proveedor_id' => ['sometimes', 'integer', 'min:1']]),
+            default => [],
         };
     }
 }

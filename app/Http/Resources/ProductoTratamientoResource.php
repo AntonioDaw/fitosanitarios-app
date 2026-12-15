@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin \App\Models\Producto */
 class ProductoTratamientoResource extends JsonResource
 {
     /**
@@ -17,7 +18,7 @@ class ProductoTratamientoResource extends JsonResource
         return [
             'id' => $this->id,
             'nombre' => $this->nombre,
-            'cantidad_por_100_litros' => $this->pivot ? $this->pivot->cantidad_por_100_litros : null,
+            'cantidad_por_100_litros' => $this->pivot?->getAttribute('cantidad_por_100_litros'),
             'unidad_productos' => UnidadProductoResource::collection($this->unidad_productos),
         ];
     }

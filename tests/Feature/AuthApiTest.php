@@ -52,7 +52,9 @@ class AuthApiTest extends TestCase
     public function test_invalid_and_expired_tokens_are_rejected(): void
     {
         $user = User::factory()->create();
-        $token = auth('api')->setTTL(1)->login($user);
+        $guard = auth('api');
+        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
+        $token = $guard->setTTL(1)->login($user);
 
         $this->resetJwtGuard();
         $this->getJson('/api/me', ['Authorization' => 'Bearer token-invalido'])->assertUnauthorized();
@@ -68,6 +70,7 @@ class AuthApiTest extends TestCase
         config(['cache.default' => 'database']);
         $user = User::factory()->create();
         $guard = auth('api');
+        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
         $token = $guard->login($user);
         $jti = $guard->payload()->get('jti');
         $headers = ['Authorization' => 'Bearer '.$token];

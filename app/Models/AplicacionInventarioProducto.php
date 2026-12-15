@@ -30,16 +30,19 @@ class AplicacionInventarioProducto extends Model
         ];
     }
 
+    /** @return BelongsTo<AplicacionInventario, $this> */
     public function aplicacion(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventario::class, 'aplicacion_id');
     }
 
+    /** @return BelongsTo<Producto, $this> */
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
     }
 
+    /** @return HasMany<AplicacionInventarioConsumo, $this> */
     public function consumos(): HasMany
     {
         return $this->hasMany(AplicacionInventarioConsumo::class, 'aplicacion_producto_id');

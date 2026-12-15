@@ -26,9 +26,10 @@ class CatalogListRequest extends PaginationRequest
         $columns = match ($this->route()->getName()) {
             'api.cultivos.index' => ['id', 'nombre', 'tipo_id', 'created_at', 'updated_at'],
             'api.parcelas.index' => ['id', 'nombre', 'numero_parcela', 'area', 'created_at', 'updated_at'],
-            'api.productos.index' => ['id', 'nombre', 'sustancia_activa', 'presentacion', 'uso', 'precio', 'estado', 'created_at', 'updated_at'],
+            'api.productos.index' => $this->columnasProductos(),
             'api.usuarios.index' => ['id', 'name', 'email', 'role', 'created_at', 'updated_at'],
             'api.tratamientos.tipo' => ['id', 'tipo_id', 'descripcion', 'estado', 'created_at', 'updated_at'],
+            default => throw new \LogicException('Falta configurar la ordenación del catálogo.'),
         };
 
         $rules = $this->routeIs('api.tratamientos.tipo')
@@ -40,5 +41,15 @@ class CatalogListRequest extends PaginationRequest
             'sort_by' => ['sometimes', 'string', Rule::in($columns)],
             'sort_dir' => ['sometimes', 'string', Rule::in(['asc', 'desc'])],
         ];
+    }
+
+    private function columnasProductos(): array
+    {
+        $columnas = ['id', 'nombre', 'sustancia_activa', 'presentacion', 'uso', 'estado', 'created_at', 'updated_at'];
+        if ($this->user('api')?->role === 'admin') {
+            $columnas[] = 'precio';
+        }
+
+        return $columnas;
     }
 }

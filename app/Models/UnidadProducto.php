@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,12 +20,14 @@ class UnidadProducto extends Model
         'estado',
     ];
 
-    public function producto()
+    /** @return BelongsTo<Producto, $this> */
+    public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class);
     }
 
-    public function proveedor()
+    /** @return BelongsTo<Proveedor, $this> */
+    public function proveedor(): BelongsTo
     {
         return $this->belongsTo(Proveedor::class);
     }
@@ -32,9 +36,9 @@ class UnidadProducto extends Model
     protected static function booted(): void
     {
         static::creating(function (UnidadProducto $unidad): void {
-            if ($unidad->codigo_interno === null) {
+            if ($unidad->getAttribute('codigo_interno') === null) {
                 $prefijo = self::prefijoCodigo((int) $unidad->producto_id, (int) $unidad->proveedor_id);
-                $unidad->codigo_interno = $prefijo.str_pad(self::siguienteCorrelativo($prefijo), 3, '0', STR_PAD_LEFT);
+                $unidad->codigo_interno = $prefijo.str_pad((string) self::siguienteCorrelativo($prefijo), 3, '0', STR_PAD_LEFT);
             }
         });
     }
@@ -55,7 +59,8 @@ class UnidadProducto extends Model
         return $ultimo === null ? 1 : (int) substr($ultimo, strlen($prefijo)) + 1;
     }
 
-    public function aplicaciones()
+    /** @return BelongsToMany<Aplicacion, $this> */
+    public function aplicaciones(): BelongsToMany
     {
         return $this->belongsToMany(Aplicacion::class);
     }

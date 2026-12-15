@@ -28,26 +28,31 @@ class AplicacionInventarioConsumo extends Model
         ];
     }
 
+    /** @return BelongsTo<AplicacionInventario, $this> */
     public function aplicacion(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventario::class, 'aplicacion_id');
     }
 
+    /** @return BelongsTo<AplicacionInventarioParcela, $this> */
     public function aplicacionParcela(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventarioParcela::class, 'aplicacion_parcela_id');
     }
 
+    /** @return BelongsTo<AplicacionInventarioProducto, $this> */
     public function lineaProducto(): BelongsTo
     {
         return $this->belongsTo(AplicacionInventarioProducto::class, 'aplicacion_producto_id');
     }
 
+    /** @return BelongsTo<Producto, $this> */
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'producto_id');
     }
 
+    /** @return HasMany<MovimientoInventario, $this> */
     public function movimientos(): HasMany
     {
         return $this->hasMany(MovimientoInventario::class, 'consumo_id');

@@ -42,7 +42,8 @@ class PublicarRecetaInventario
         }
         ksort($lineas);
         $dosis = array_column($lineas, 'dosis_por_litro', 'producto_id');
-        if ($actual && $actual->productos()->orderBy('producto_id')->get()->pluck('dosis_por_litro', 'producto_id')->all() === $dosis) {
+        // Fuerza el cast decimal uniforme en MySQL y SQLite antes de comparar recetas.
+        if ($actual && $actual->productos()->orderBy('producto_id')->pluck('dosis_por_litro', 'producto_id')->all() === $dosis) {
             return $actual;
         }
 
@@ -51,7 +52,7 @@ class PublicarRecetaInventario
             throw new HttpResponseException(response()->json(['message' => 'No se pudo establecer una vigencia posterior.'], 409));
         }
         $version = $tratamiento->versionesInventario()->create([
-            'actor_id' => $actor->id, 'numero' => ($actual?->numero ?? 0) + 1,
+            'actor_id' => $actor->id, 'numero' => ($actual->numero ?? 0) + 1,
             'vigente_desde' => $vigencia, 'creada_en' => $vigencia, 'motivo' => $motivo,
         ]);
         $version->productos()->createMany(array_values($lineas));

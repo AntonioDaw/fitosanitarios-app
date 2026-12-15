@@ -110,8 +110,8 @@ class MySqlIntegrityTest extends TestCase
         $edited = $edit['status'] === 200;
         $this->assertSame(1, $treatment->refresh()->estado);
         $this->assertSame($edited ? 'Edición' : 'Tratamiento de prueba', $treatment->descripcion);
-        $this->assertSame([$edited ? $secondCrop->id : $firstCrop->id], $treatment->cultivos()->get()->modelKeys());
-        $this->assertSame([$edited ? $secondProduct->id : $firstProduct->id], $treatment->productos()->get()->modelKeys());
+        $this->assertSame([$edited ? $secondCrop->id : $firstCrop->id], $treatment->cultivos()->pluck('cultivos.id')->all());
+        $this->assertSame([$edited ? $secondProduct->id : $firstProduct->id], $treatment->productos()->pluck('productos.id')->all());
     }
 
     public function test_mysql_rolls_back_a_batch_on_a_failure_after_the_first_insert(): void
@@ -361,6 +361,7 @@ class MySqlIntegrityTest extends TestCase
     private function runConcurrently(User $actor, string $table, int $id, array $requests): array
     {
         $guard = auth('api');
+        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
         // Los procesos validan JWT reales con su propio reloj. La emisión queda fuera del borde de arranque.
         $emitido = now('UTC')->subSeconds(3)->timestamp;
         $guard->claims(['iat' => $emitido, 'nbf' => $emitido]);

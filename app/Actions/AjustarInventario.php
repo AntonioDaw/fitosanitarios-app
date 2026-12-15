@@ -104,7 +104,7 @@ class AjustarInventario
         }
         $partida = $lote->partidas()->create([
             'producto_id' => $lote->producto_id, 'operacion_origen_id' => $operacion->id,
-            'adquisicion_id' => $adquisicion?->id, 'moneda' => $adquisicion?->moneda ?? 'EUR',
+            'adquisicion_id' => $adquisicion?->id, 'moneda' => $adquisicion->moneda ?? 'EUR',
             'fecha_fifo' => $adquisicion?->fecha_adquisicion?->toDateString() ?? now('Europe/Madrid')->toDateString(),
             'coste_unitario_indicado' => $adquisicion ? null : $datos['coste_unitario'],
             'cantidad_disponible' => '0.000000', 'valor_disponible' => '0.00',
