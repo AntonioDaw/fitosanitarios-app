@@ -20,7 +20,7 @@ class SectorResource extends JsonResource
             'numero_parcela' => $this->parcela->numero_parcela,
             'parcela_nombre' => $this->parcela->nombre,
             'parcela_id' => $this->parcela_id,
-            'esta_plantado' => $this->cultivos->isNotEmpty(),
+            'esta_plantado' => $this->cultivos_exists,
         ];
     }
 }

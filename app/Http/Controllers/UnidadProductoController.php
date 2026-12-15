@@ -9,15 +9,16 @@ use App\Http\Requests\UnidadProductoRequest;
 use App\Http\Resources\UnidadProductoResource;
 use App\Models\UnidadProducto;
 use App\Traits\ApiResponser;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class UnidadProductoController extends Controller
 {
     use ApiResponser;
+
+    private const RELACIONES = ['producto:id,nombre', 'proveedor:id,nombre'];
     public function index(PaginationRequest $request)
     {
-        $unidad_productosPaginados = UnidadProducto::paginate($request->perPage(), page: $request->pageNumber());
+        $unidad_productosPaginados = UnidadProducto::with(self::RELACIONES)->paginate($request->perPage(), page: $request->pageNumber());
         $unidad_productosResource = UnidadProductoResource::collection($unidad_productosPaginados);
 
         return $this->paginatedResponse($unidad_productosResource, $unidad_productosPaginados);
@@ -26,7 +27,7 @@ class UnidadProductoController extends Controller
 
     public function show($id)
     {
-        $unidad_producto = UnidadProducto::find($id);
+        $unidad_producto = UnidadProducto::with(self::RELACIONES)->find($id);
 
         if (!$unidad_producto) {
             return $this->notFound('Unidad no encontrada');
@@ -43,7 +44,7 @@ class UnidadProductoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Unidad de producto registrada',
-            'data' => new UnidadProductoResource($unidad_producto)
+            'data' => new UnidadProductoResource($unidad_producto->loadMissing(self::RELACIONES))
         ], 201);
     }
     public function storeLote(AdquisicionLoteRequest $request, RegistrarAdquisicion $registrar)
@@ -78,7 +79,7 @@ class UnidadProductoController extends Controller
             $unidad_producto->save();
             return response()->json([
                 'status' => 'success',
-                'data' => new UnidadProductoResource($unidad_producto)
+                'data' => new UnidadProductoResource($unidad_producto->loadMissing(self::RELACIONES))
             ], 200);
         }, attempts: 3);
     }
@@ -97,20 +98,5 @@ class UnidadProductoController extends Controller
             'status' => 'success',
             'message' => 'Producto eliminado correctamente'
         ], 200);
-    }
-
-    public function listaUnidadProductos(Request $request)
-    {
-        $productoId = $request->input('producto_id');
-
-        $query = UnidadProducto::query();
-
-        if ($productoId) {
-            $query->where('producto_id', $productoId);
-        }
-
-        $unidad_productos = $query->get();
-
-        return UnidadProductoResource::collection($unidad_productos);
     }
 }

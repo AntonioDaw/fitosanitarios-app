@@ -10,6 +10,7 @@ use App\Http\Resources\CultivoResource;
 use App\Models\Cultivo;
 use App\Models\Sector;
 use App\Traits\ApiResponser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
 class CultivoController extends Controller
@@ -22,7 +23,7 @@ class CultivoController extends Controller
         $sortBy = $request->validated('sort_by', 'id');
         $sortDir = $request->validated('sort_dir', 'asc');
 
-        $query = Cultivo::query();
+        $query = $this->cultivosConDatos();
 
         if ($search !== null && $search !== '') {
             $query->where('nombre', 'like', "%{$search}%");
@@ -39,14 +40,14 @@ class CultivoController extends Controller
 
     public function listaCultivos()
     {
-        $cultivos = Cultivo::all();
+        $cultivos = $this->cultivosConDatos()->get();
         return CultivoResource::collection($cultivos);
     }
 
 
     public function show($id)
     {
-        $cultivo = Cultivo::find($id);
+        $cultivo = $this->cultivosConDatos()->find($id);
 
         if (!$cultivo) {
             return $this->notFound('Cultivo no encontrado');
@@ -61,6 +62,7 @@ class CultivoController extends Controller
     public function store(CultivoRequest $request)
     {
         $cultivo = Cultivo::create($request->validated());
+        $cultivo->load('tipo')->loadExists('sectores');
 
         return response()->json([
             'status' => 'success',
@@ -90,7 +92,7 @@ class CultivoController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => new CultivoResource($cultivo->fresh())
+            'data' => new CultivoResource($this->cultivosConDatos()->findOrFail($cultivo->getKey()))
         ]);
     }
 
@@ -135,7 +137,7 @@ class CultivoController extends Controller
 
     public function cultivosTipo(TipoFiltroRequest $request)
     {
-        $cultivos = Cultivo::where('tipo_id', $request->validated('tipo_id'))->get();
+        $cultivos = $this->cultivosConDatos()->where('tipo_id', $request->validated('tipo_id'))->get();
         $cultivosResource = CultivoResource::collection($cultivos);
 
         return response()->json([
@@ -143,6 +145,11 @@ class CultivoController extends Controller
             'message' => 'Cultivos del tipo especificado obtenidos correctamente.',
             'data' => $cultivosResource
         ], 200);
+    }
+
+    private function cultivosConDatos(): Builder
+    {
+        return Cultivo::with('tipo')->withExists('sectores');
     }
 }
 

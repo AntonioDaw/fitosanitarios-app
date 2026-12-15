@@ -1,6 +1,7 @@
 param(
     [string] $BackendImage = 'fitosanitarios-v2-dev-backend',
-    [string] $MySqlImage = 'mysql:8.0.46'
+    [string] $MySqlImage = 'mysql:8.0.46',
+    [switch] $Benchmark
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,7 +69,12 @@ try {
     )
     $runArgs = @('run', '--pull=never', '--rm', '--network', $testNetwork) + $mounts + $testEnvironment + @($BackendImage)
     Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
-    Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
+    if ($Benchmark) {
+        Invoke-TestDocker @runArgs php tests/Integration/benchmark-mysql.php
+    }
+    else {
+        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
+    }
 }
 finally {
     if ($databaseCreated) {

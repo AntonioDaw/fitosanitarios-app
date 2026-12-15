@@ -8,7 +8,6 @@ use App\Http\Requests\PaginationRequest;
 use App\Http\Resources\AplicacionResource;
 use App\Models\Aplicacion;
 use App\Traits\ApiResponser;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +17,7 @@ class AplicacionController extends Controller
 
     public function index(PaginationRequest $request)
     {
-        $aplicacionesPaginados = Aplicacion::paginate($request->perPage(), page: $request->pageNumber());
+        $aplicacionesPaginados = Aplicacion::with($this->relacionesDeVista())->paginate($request->perPage(), page: $request->pageNumber());
         $aplicacionesResource = AplicacionResource::collection($aplicacionesPaginados);
 
         return $this->paginatedResponse($aplicacionesResource, $aplicacionesPaginados);
@@ -26,7 +25,7 @@ class AplicacionController extends Controller
 
     public function show($id)
     {
-        $aplicacion = Aplicacion::find($id);
+        $aplicacion = Aplicacion::with($this->relacionesDeVista())->find($id);
 
         if (!$aplicacion) {
             return $this->notFound('Aplicación no encontrada');
@@ -52,7 +51,7 @@ class AplicacionController extends Controller
 
         return response()->json([
             'message' => 'Aplicación registrada correctamente.',
-            'aplicacion' => new AplicacionResource($aplicacion),
+            'aplicacion' => new AplicacionResource($aplicacion->loadMissing($this->relacionesDeVista())),
         ], 201);
     }
 
@@ -64,22 +63,6 @@ class AplicacionController extends Controller
         return response()->noContent();
     }
 
-    /**
-     * Devuelve el desglose de gasto por producto para esta aplicación.
-     */
-    public function gastoPorProducto($id): JsonResponse
-    {
-        $aplicacion = Aplicacion::with('unidadProducto.productos', 'tratamiento.productos')
-            ->findOrFail($id);
-
-        $gasto = $aplicacion->calcularGastoPorProducto();
-
-        return response()->json([
-            'aplicacion_id' => $aplicacion->id,
-            'litros'        => $aplicacion->litros,
-            'gasto_por_producto' => $gasto,
-        ]);
-    }
     public function aprobar($id)
     {
         $aplicacion = Aplicacion::findOrFail($id);
@@ -98,5 +81,13 @@ class AplicacionController extends Controller
         return response()->json(['success' => true]);
     }
 
+    /** Mantiene el filtrado de unidades en el Resource para conservar sus índices originales. */
+    private function relacionesDeVista(): array
+    {
+        return [
+            'user:id,name', 'tratamiento:id,descripcion', 'unidadesProducto.producto:id,nombre',
+            'sectores' => fn ($query) => $query->paraRecurso(),
+        ];
+    }
 }
 

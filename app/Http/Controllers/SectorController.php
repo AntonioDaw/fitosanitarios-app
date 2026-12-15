@@ -15,7 +15,7 @@ class SectorController extends Controller
     use ApiResponser;
     public function index(PaginationRequest $request)
     {
-        $sectoresPaginados = Sector::paginate($request->perPage(), page: $request->pageNumber());
+        $sectoresPaginados = Sector::paraRecurso()->paginate($request->perPage(), page: $request->pageNumber());
         $sectoresResource = SectorResource::collection($sectoresPaginados);
 
         return $this->paginatedResponse($sectoresResource, $sectoresPaginados);
@@ -23,7 +23,7 @@ class SectorController extends Controller
 
     public function show($id)
     {
-        $sector = Sector::find($id);
+        $sector = Sector::paraRecurso()->find($id);
 
         if (!$sector) {
             return $this->notFound('Sector no encontrado');
@@ -38,6 +38,7 @@ class SectorController extends Controller
     public function store(SectorRequest $request)
     {
         $sector = Sector::create($request->validated());
+        $sector->load('parcela')->loadExists('cultivos');
 
         return response()->json([
             'status' => 'success',
@@ -57,9 +58,8 @@ class SectorController extends Controller
             ], 200);
         }
 
-        $sector->update($validated);
-        //cargo la relacion parcela ya que despues del update no se recarga automaticamente.
-        $sector->load('parcela');
+        $sector->save();
+        $sector->load('parcela')->loadExists('cultivos');
         return response()->json([
             'status' => 'success',
             'message' => 'Sector actualizado correctamente.',
@@ -80,9 +80,9 @@ class SectorController extends Controller
     public function sectoresCultivos(TipoFiltroRequest $request)
     {
         $tipoId = $request->validated('tipo_id');
-        $sectores = Sector::whereHas('cultivos.tipo', function ($query) use ($tipoId) {
+        $sectores = Sector::paraRecurso()->whereHas('cultivos.tipo', function ($query) use ($tipoId) {
             $query->where('id', $tipoId);
-        })->with('cultivos.tipo')->get();
+        })->get();
 
         return response()->json([
             'status' => 'success',
@@ -93,7 +93,7 @@ class SectorController extends Controller
 
     public function sectoresSinCultivos()
     {
-        $sectores = Sector::doesntHave('cultivos')->get();
+        $sectores = Sector::paraRecurso()->doesntHave('cultivos')->get();
 
         return response()->json([
             'status' => 'success',

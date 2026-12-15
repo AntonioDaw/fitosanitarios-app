@@ -21,8 +21,6 @@ class CultivoTratamientoResource extends JsonResource
                 return [
                     'id' => $sector->id,
                     'numero' => $sector->numero_sector,
-                    // Si hay campos extra en la tabla intermedia:
-                    // 'otro_campo' => $sector->pivot->otro_campo,
                 ];
             }),
         ];

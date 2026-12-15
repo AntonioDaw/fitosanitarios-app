@@ -2,8 +2,6 @@
 
 namespace App\Http\Resources;
 
-use App\Models\Sector;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ParcelaResource extends JsonResource
@@ -25,7 +23,7 @@ class ParcelaResource extends JsonResource
                 return [
                     'id' => $sector->id,
                     'numero_sector' => $sector->numero_sector,
-                    'esta_plantado' => $sector->cultivos->isNotEmpty(),
+                    'esta_plantado' => $sector->cultivos_exists,
                 ];
             }),
         ];

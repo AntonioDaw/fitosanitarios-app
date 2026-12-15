@@ -12,25 +12,24 @@ use Illuminate\Support\Facades\DB;
 class ParcelaController extends Controller
 {
     use ApiResponser;
+
     public function index(CatalogListRequest $request)
     {
         $search = $request->validated('search');
         $sortBy = $request->validated('sort_by', 'id');
         $sortDir = $request->validated('sort_dir', 'asc');
 
-        $query = Parcela::query();
+        $query = Parcela::with($this->sectoresConEstado());
 
         if ($search !== null && $search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('nombre', 'like', "%{$search}%")
                     ->orWhere('numero_parcela', 'like', "%{$search}%");
-            })
-                ->orWhere(function ($q) use ($search) {
-                    // Si el $search es un número, podrías intentar comparar el count de sectores
-                    if (is_numeric($search)) {
-                        $q->has('sectors', '=', (int)$search); // Busca parcelas con un número exacto de sectores
-                    }
-                });
+            });
+
+            if (is_numeric($search)) {
+                $query->orHas('sectors', '=', (int) $search);
+            }
         }
 
         $query->orderBy($sortBy, $sortDir);
@@ -42,7 +41,7 @@ class ParcelaController extends Controller
 
     public function show($id)
     {
-        $parcela = Parcela::find($id);
+        $parcela = Parcela::with($this->sectoresConEstado())->find($id);
 
         if (!$parcela) {
             return $this->notFound('Parcela no encontrado');
@@ -50,7 +49,7 @@ class ParcelaController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => new  ParcelaResource($parcela)
+            'data' => new ParcelaResource($parcela)
         ], 200); // OK
     }
 
@@ -70,7 +69,7 @@ class ParcelaController extends Controller
                 $parcela->sectors()->create(['numero_sector' => $i]);
             }
 
-            return $parcela;
+            return $parcela->load($this->sectoresConEstado());
         });
 
         return response()->json([
@@ -97,6 +96,12 @@ class ParcelaController extends Controller
             'status' => 'success',
             'data' => $parcela
         ], 200);
+    }
+
+    /** El recuento del JSON usa esta misma colección porque la respuesta incluye cada sector. */
+    private function sectoresConEstado(): array
+    {
+        return ['sectors' => fn ($query) => $query->withExists('cultivos')];
     }
 
     public function delete($id){

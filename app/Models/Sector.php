@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,6 +19,12 @@ class Sector extends Model
     public function parcela()
     {
         return $this->belongsTo(Parcela::class);
+    }
+
+    /** Carga la parcela y calcula la presencia de cultivos sin traer sus filas. */
+    public function scopeParaRecurso(Builder $query): Builder
+    {
+        return $query->with('parcela:id,numero_parcela,nombre')->withExists('cultivos');
     }
 
     public function aplicaciones()

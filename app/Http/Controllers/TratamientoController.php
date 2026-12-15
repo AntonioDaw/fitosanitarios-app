@@ -16,7 +16,7 @@ class TratamientoController extends Controller
     use ApiResponser;
     public function index(PaginationRequest $request)
     {
-        $tratamientosPaginados = Tratamiento::with(['productos', 'cultivos', 'tipo'])->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
+        $tratamientosPaginados = Tratamiento::with($this->relacionesDeVista())->with('tipo')->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
         $tratamientosResource = TratamientoResource::collection($tratamientosPaginados);
 
         return $this->paginatedResponse($tratamientosResource, $tratamientosPaginados);
@@ -24,7 +24,7 @@ class TratamientoController extends Controller
 
     public function show($id)
     {
-        $tratamiento = Tratamiento::with(['productos','cultivos', 'tipo'])->find($id);
+        $tratamiento = Tratamiento::with($this->relacionesDeVista())->with('tipo')->find($id);
 
         if (!$tratamiento) {
             return $this->notFound('Tratamiento no encontrado');
@@ -74,7 +74,7 @@ class TratamientoController extends Controller
             $this->syncRelaciones($tratamiento, $validated);
             return response()->json([
                 'status' => 'success',
-                'data' => new TratamientoResource($tratamiento)
+                'data' => new TratamientoResource($tratamiento->load($this->relacionesDeVista()))
             ], 200);
         }, attempts: 3);
     }
@@ -149,7 +149,7 @@ class TratamientoController extends Controller
         $sortBy = $request->validated('sort_by', 'id');
         $sortDir = $request->validated('sort_dir', 'asc');
 
-        $query = Tratamiento::with(['productos', 'cultivos', 'tipo'])
+        $query = Tratamiento::with($this->relacionesDeVista())->with('tipo')
             ->where('tipo_id', $request->validated('tipo_id'));
 
         if ($search !== null && $search !== '') {
@@ -169,12 +169,8 @@ class TratamientoController extends Controller
 
     public function tratamientosForm()
     {
-        $tratamientos = Tratamiento::with(['productos', 'cultivos', 'tipo'])
-            ->where('estado', 1)->get()
-        ;
-
-
-
+        $tratamientos = Tratamiento::with($this->relacionesDeVista())->with('tipo')
+            ->where('estado', 1)->get();
 
         return response()->json([
             'status' => 'success',
@@ -183,5 +179,13 @@ class TratamientoController extends Controller
         ], 200);
     }
 
-
+    /** Carga la receta y sus unidades disponibles o con resto para toda la colección. */
+    private function relacionesDeVista(): array
+    {
+        return [
+            'cultivos.sectores',
+            'productos.unidad_productos' => fn ($query) => $query->where('estado', '<>', 2)
+                ->with(['producto:id,nombre', 'proveedor:id,nombre']),
+        ];
+    }
 }
