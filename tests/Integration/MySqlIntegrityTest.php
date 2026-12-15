@@ -296,6 +296,35 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame($esperados, $estados, json_encode($respuestas, JSON_THROW_ON_ERROR));
     }
 
+    public function test_a_count_serializes_with_receipt_and_approval_without_overwriting_stock(): void
+    {
+        [$admin, $producto, [$id]] = $this->inventarioAplicaciones([['2', '4']], ['1000']);
+        $this->patchJson("/api/v2/inventario/productos/$producto/stock-minimo", ['stock_minimo' => '2.25'])->assertOk();
+        $lote = DB::table('lotes_inventario')->where('producto_id', $producto)->value('id');
+        $version = DB::table('movimientos_inventario')->where('producto_id', $producto)->max('id');
+        $resultados = $this->runConcurrently($admin, 'productos', $producto, [
+            ['POST', "/api/v2/inventario/lotes/$lote/ajustes", [
+                'saldo_version' => (int) $version, 'existencia_fisica' => '1.500000', 'motivo' => 'Recuento',
+            ]],
+            ['POST', '/api/v2/inventario/adquisiciones', [
+                'producto_id' => $producto, 'proveedor_id' => $this->provider('RACE-'.$producto)->id, 'numero_lote' => 'TEST-0',
+                'cantidad' => '1', 'precio_total' => '2', 'fecha_adquisicion' => now('Europe/Madrid')->toDateString(),
+            ]],
+            ['POST', "/api/v2/aplicaciones/$id/aprobar", ['modo' => 'fifo']],
+        ]);
+        $this->assertSame([201, 200], array_column(array_slice($resultados, 1), 'status'));
+        $this->assertContains($resultados[0]['status'], [201, 409]);
+        $ajustado = $resultados[0]['status'] === 201;
+        if (!$ajustado) {
+            $this->assertSame('SALDO_DESACTUALIZADO', $resultados[0]['body']['code']);
+        }
+        $this->assertSame($ajustado ? '1.500000' : '2.000000',
+            DB::table('partidas_inventario')->where('producto_id', $producto)->sum('cantidad_disponible'));
+        $this->assertSame($ajustado ? 4 : 3, DB::table('movimientos_inventario')->where('producto_id', $producto)->count());
+        $this->assertSame($ajustado ? '1.500000' : '2.000000',
+            DB::table('incidencias_inventario')->where('producto_abierto_id', $producto)->value('stock_proyectado'));
+    }
+
     private function inventarioAplicaciones(array $recepciones, array $litros): array
     {
         $admin = User::factory()->create(['role' => 'admin']);

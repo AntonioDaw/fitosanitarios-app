@@ -13,11 +13,18 @@ class IncidenciaInventario extends Model
 
     public $timestamps = false;
 
+    protected $dateFormat = 'Y-m-d H:i:s.u';
+
     protected $fillable = [
         'producto_id',
         'severidad',
         'nivel_maximo_notificado',
+        'abierta_en',
         'resuelta_en',
+        'stock_utilizable',
+        'stock_proyectado',
+        'stock_minimo',
+        'evaluada_en',
     ];
 
     protected function casts(): array
@@ -27,6 +34,10 @@ class IncidenciaInventario extends Model
             'nivel_maximo_notificado' => SeveridadIncidencia::class,
             'abierta_en' => 'immutable_datetime',
             'resuelta_en' => 'immutable_datetime',
+            'stock_utilizable' => 'decimal:6',
+            'stock_proyectado' => 'decimal:6',
+            'stock_minimo' => 'decimal:6',
+            'evaluada_en' => 'immutable_datetime',
         ];
     }
 

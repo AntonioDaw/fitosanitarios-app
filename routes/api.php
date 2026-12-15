@@ -4,6 +4,7 @@ use App\Http\Controllers\AplicacionController;
 use App\Http\Controllers\AplicacionInventarioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CultivoController;
+use App\Http\Controllers\IncidenciaInventarioController;
 use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\ParcelaController;
 use App\Http\Controllers\ProductoController;
@@ -46,6 +47,15 @@ Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->gro
         Route::get('adquisiciones', [InventarioController::class, 'adquisiciones'])->name('adquisiciones');
         Route::post('adquisiciones', [InventarioController::class, 'store']);
         Route::get('movimientos', [InventarioController::class, 'movimientos'])->name('movimientos');
+        Route::post('lotes/{lote}/ajustes', [InventarioController::class, 'ajustar'])->whereNumber('lote')->name('ajuste');
+        Route::post('lotes/{lote}/baja', [InventarioController::class, 'bajaLote'])->whereNumber('lote')->name('baja.lote');
+        Route::post('productos/{producto}/baja', [InventarioController::class, 'bajaProducto'])->whereNumber('producto')->name('baja.producto');
+        Route::patch('productos/{producto}/stock-minimo', [InventarioController::class, 'minimo'])->whereNumber('producto')->name('minimo');
+        Route::get('incidencias', [IncidenciaInventarioController::class, 'index']);
+        Route::get('notificaciones', [IncidenciaInventarioController::class, 'notificaciones']);
+        Route::get('notificaciones/no-leidas', [IncidenciaInventarioController::class, 'noLeidas']);
+        Route::patch('notificaciones/leidas', [IncidenciaInventarioController::class, 'leerTodas']);
+        Route::patch('notificaciones/{id}/leida', [IncidenciaInventarioController::class, 'leer'])->whereUuid('id');
     });
 });
 Route::middleware('auth:api')->group(function () {

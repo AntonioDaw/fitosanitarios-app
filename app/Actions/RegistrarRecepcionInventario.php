@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class RegistrarRecepcionInventario
 {
+    public function __construct(private ActualizarIncidenciasInventario $incidencias) {}
+
     /** @return array{adquisicion: Adquisicion, partida_id: int, movimiento_id: int} */
     public function __invoke(array $datos, User $actor, RegistrarMovimientoInventario $registrar): array
     {
@@ -54,6 +56,8 @@ class RegistrarRecepcionInventario
                 'cantidad_disponible' => '0.000000', 'valor_disponible' => '0.00',
             ]);
             $movimiento = $registrar($operacion, $partida, $datos['cantidad'], $datos['precio_total']);
+            ($this->incidencias)([$producto->id]);
+
             return ['adquisicion' => $adquisicion, 'partida_id' => $partida->id, 'movimiento_id' => $movimiento->id];
         }, attempts: 3);
     }

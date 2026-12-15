@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Proyección bloqueable del historial. Los saldos decimales se leen como cadenas. */
 class PartidaInventario extends Model
 {
+    /** La última salida consume todos los céntimos que quedan en la partida. */
+    public static function costeSalida(BigDecimal $cantidad, BigDecimal $saldo, BigDecimal $valor): BigDecimal
+    {
+        return $cantidad->isEqualTo($saldo) ? $valor
+            : $valor->multipliedBy($cantidad)->dividedBy($saldo, 2, RoundingMode::HALF_UP);
+    }
+
     protected $table = 'partidas_inventario';
 
     public $timestamps = false;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ActualizarIncidenciasInventario;
 use App\Actions\RegistrarAplicacionPendiente;
 use App\Actions\ResolverAplicacionInventario;
 use App\Enums\EstadoAplicacionInventario;
@@ -51,20 +52,22 @@ class AplicacionInventarioController extends Controller
         return $this->respuesta($registrar($request->validated(), $request->user('api')), 201);
     }
 
-    public function rechazar(Request $request, AplicacionInventario $aplicacion): JsonResponse
+    public function rechazar(Request $request, AplicacionInventario $aplicacion, ActualizarIncidenciasInventario $incidencias): JsonResponse
     {
         Gate::authorize('resolve', $aplicacion);
         $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:4000']]);
-        $rechazada = DB::transaction(function () use ($request, $aplicacion, $datos) {
+        $rechazada = DB::transaction(function () use ($request, $aplicacion, $datos, $incidencias) {
             $registro = AplicacionInventario::lockForUpdate()->findOrFail($aplicacion->id);
             if ($registro->estado_flujo !== EstadoAplicacionInventario::Pendiente) {
                 throw new HttpResponseException(response()->json(['message' => 'Solo se pueden rechazar aplicaciones pendientes.'], 409));
             }
-            Producto::whereKey($registro->productos()->pluck('producto_id')->all())->orderBy('id')->lockForUpdate()->get(['id']);
+            $productos = $registro->productos()->pluck('producto_id')->all();
+            Producto::whereKey($productos)->orderBy('id')->lockForUpdate()->get(['id']);
             $registro->update([
                 'estado_flujo' => EstadoAplicacionInventario::Rechazada, 'rechazada_por' => $request->user('api')->id,
                 'rechazada_en' => now('UTC'), 'motivo_rechazo' => $datos['motivo'] ?? null,
             ]);
+            $incidencias($productos);
 
             return $registro;
         }, attempts: 3);

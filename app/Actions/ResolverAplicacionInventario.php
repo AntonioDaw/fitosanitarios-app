@@ -19,6 +19,7 @@ class ResolverAplicacionInventario
     public function __construct(
         private AsignarConsumosInventario $asignar,
         private RegistrarMovimientoInventario $movimiento,
+        private ActualizarIncidenciasInventario $incidencias,
     ) {}
 
     public function propuesta(AplicacionInventario $aplicacion): array
@@ -60,6 +61,7 @@ class ResolverAplicacionInventario
                     (string) BigDecimal::of($linea['coste'])->negated(), $linea['consumo_id']);
             }
             $registro->updateOrFail(['estado_flujo' => Estado::Aprobada]);
+            ($this->incidencias)($registro->productos()->pluck('producto_id')->all());
 
             return $registro;
         });
@@ -89,6 +91,7 @@ class ResolverAplicacionInventario
                 }
             }
             $registro->updateOrFail(['estado_flujo' => Estado::Anulada]);
+            ($this->incidencias)($registro->productos()->pluck('producto_id')->all());
 
             return $registro;
         });

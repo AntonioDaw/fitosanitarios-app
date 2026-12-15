@@ -6,7 +6,6 @@ use App\Models\AplicacionInventario;
 use App\Models\LoteInventario;
 use App\Models\PartidaInventario;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -55,8 +54,7 @@ class AsignarConsumosInventario
                     $saldo = BigDecimal::of($partida->cantidad_disponible);
                     $valor = BigDecimal::of($partida->valor_disponible);
                     $cantidad = BigDecimal::min($saldo, $restante);
-                    $coste = $cantidad->isEqualTo($saldo) ? $valor
-                        : $valor->multipliedBy($cantidad)->dividedBy($saldo, 2, RoundingMode::HALF_UP);
+                    $coste = PartidaInventario::costeSalida($cantidad, $saldo, $valor);
                     $partida->cantidad_disponible = (string) $saldo->minus($cantidad);
                     $partida->valor_disponible = (string) $valor->minus($coste);
                     $restante = $restante->minus($cantidad);

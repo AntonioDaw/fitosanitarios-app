@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class RegistrarAplicacionPendiente
 {
+    public function __construct(private ActualizarIncidenciasInventario $incidencias) {}
+
     /** Registra la receta y la demanda de la aplicación sin modificar existencias ni partidas. */
     public function __invoke(array $datos, User $autor): AplicacionInventario
     {
@@ -28,7 +30,8 @@ class RegistrarAplicacionPendiente
             if ($receta->isEmpty()) {
                 throw ValidationException::withMessages(['version_id' => 'La versión no tiene una receta completa.']);
             }
-            Producto::whereKey($receta->pluck('producto_id')->all())->orderBy('id')->lockForUpdate()->get(['id']);
+            $productos = $receta->pluck('producto_id')->all();
+            Producto::whereKey($productos)->orderBy('id')->lockForUpdate()->get(['id']);
             $this->validarTerritorio($tratamiento, $datos['parcelas']);
 
             $aplicacion = AplicacionInventario::create([
@@ -61,6 +64,8 @@ class RegistrarAplicacionPendiente
                     ];
                 })->all());
             }
+
+            ($this->incidencias)($productos);
 
             return $aplicacion->refresh();
         }, attempts: 3);

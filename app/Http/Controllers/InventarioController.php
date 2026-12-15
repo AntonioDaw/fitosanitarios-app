@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ActualizarIncidenciasInventario;
+use App\Actions\AjustarInventario;
+use App\Enums\TipoOperacionInventario;
+use App\Http\Requests\AjusteInventarioRequest;
 use App\Actions\RegistrarMovimientoInventario;
 use App\Actions\RegistrarRecepcionInventario;
 use App\Http\Requests\ConsultaInventarioRequest;
@@ -22,6 +26,40 @@ use Illuminate\Support\Facades\DB;
 class InventarioController extends Controller
 {
     use ApiResponser;
+
+    public function ajustar(AjusteInventarioRequest $request, LoteInventario $lote, AjustarInventario $ajustar): JsonResponse
+    {
+        $resultado = $ajustar($lote->producto, $lote, $request->user('api'), TipoOperacionInventario::Ajuste, $request->validated());
+
+        return response()->json(['status' => 'success', 'data' => $resultado], $resultado['operacion_id'] ? 201 : 200);
+    }
+
+    public function bajaLote(AjusteInventarioRequest $request, LoteInventario $lote, AjustarInventario $ajustar): JsonResponse
+    {
+        $resultado = $ajustar($lote->producto, $lote, $request->user('api'), TipoOperacionInventario::BajaLote, $request->validated());
+
+        return response()->json(['status' => 'success', 'data' => $resultado], 201);
+    }
+
+    public function bajaProducto(AjusteInventarioRequest $request, Producto $producto, AjustarInventario $ajustar): JsonResponse
+    {
+        $resultado = $ajustar($producto, null, $request->user('api'), TipoOperacionInventario::BajaProducto, $request->validated());
+
+        return response()->json(['status' => 'success', 'data' => $resultado], 201);
+    }
+
+    public function minimo(AjusteInventarioRequest $request, Producto $producto, ActualizarIncidenciasInventario $incidencias): JsonResponse
+    {
+        $registro = DB::transaction(function () use ($request, $producto, $incidencias) {
+            $registro = Producto::whereNotNull('unidad_base')->lockForUpdate()->findOrFail($producto->id);
+            $registro->forceFill(['stock_minimo' => $request->validated('stock_minimo')])->saveOrFail();
+            $incidencias([$registro->id]);
+
+            return $registro;
+        }, attempts: 3);
+
+        return response()->json(['status' => 'success', 'data' => ['producto_id' => $registro->id, 'stock_minimo' => $registro->stock_minimo]]);
+    }
 
     public function store(RecepcionInventarioRequest $request, RegistrarRecepcionInventario $recepcion, RegistrarMovimientoInventario $movimiento): JsonResponse
     {
@@ -196,6 +234,7 @@ class InventarioController extends Controller
         $page = $this->pagina($query, $request, $id);
         $economia = $request->user('api')->role === 'admin';
         $valores = collect();
+        $versiones = collect();
         if ($economia && $page->isNotEmpty()) {
             $valores = DB::table('partidas_inventario as pt')
                 ->join('lotes_inventario as lt', 'lt.id', '=', 'pt.lote_id')
@@ -204,14 +243,22 @@ class InventarioController extends Controller
                 ->selectRaw('SUM(pt.valor_disponible) AS valor_fisico')
                 ->selectRaw('SUM(CASE WHEN lt.caduca_el IS NULL OR lt.caduca_el >= ? THEN pt.valor_disponible ELSE 0 END) AS valor_utilizable', [$hoy])
                 ->get()->groupBy('grupo_id');
+            if ($grupo === 'lote_id') {
+                $versiones = DB::table('movimientos_inventario as m')->join('partidas_inventario as pt', 'pt.id', '=', 'm.partida_id')
+                    ->whereIn('pt.lote_id', $page->pluck('id'))->groupBy('pt.lote_id')
+                    ->selectRaw('pt.lote_id, MAX(m.id) AS version')->pluck('version', 'lote_id');
+            }
         }
-        $page->through(function ($item) use ($transform, $economia, $valores): array {
+        $page->through(function ($item) use ($transform, $economia, $valores, $grupo, $versiones): array {
             $row = $transform($this->decimales((array) $item, ['stock_fisico' => 6, 'stock_actual_utilizable' => 6]));
             if ($economia) {
                 $row['valoraciones'] = $valores->get($row['id'], collect())->map(fn ($valor) => [
                     'moneda' => $valor->moneda, 'valor_fisico' => $this->decimal($valor->valor_fisico, 2),
                     'valor_utilizable' => $this->decimal($valor->valor_utilizable, 2),
                 ])->all();
+                if ($grupo === 'lote_id') {
+                    $row['saldo_version'] = (int) $versiones->get($row['id'], 0);
+                }
             }
 
             return $row;

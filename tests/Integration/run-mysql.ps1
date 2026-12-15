@@ -65,6 +65,8 @@ try {
     }
     $bootstrap = Join-Path $backendRoot 'bootstrap/app.php'
     $mounts += @('--volume', "$($bootstrap):/app/bootstrap/app.php:ro")
+    $inventoryConfig = Join-Path $backendRoot 'config/inventory.php'
+    $mounts += @('--volume', "$($inventoryConfig):/app/config/inventory.php:ro")
     $testEnvironment = @(
         '-e', 'APP_ENV=testing', '-e', 'APP_DEBUG=false', '-e', "APP_KEY=$testAppKey", '-e', "JWT_SECRET=$testJwt",
         '-e', 'DB_CONNECTION=mysql', '-e', 'DB_URL=', '-e', 'DB_HOST=fitosanitarios-43-db',
@@ -73,8 +75,8 @@ try {
     )
     $runArgs = @('run', '--pull=never', '--rm', '--network', $testNetwork) + $mounts + $testEnvironment + @($BackendImage)
     if ($Inventory) {
-        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest' tests/Feature
-        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=7 --force --no-interaction
+        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest' tests/Feature
+        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=8 --force --no-interaction
         Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction --seed --seeder=InventarioDemoSeeder
     }
     elseif ($Benchmark) {
