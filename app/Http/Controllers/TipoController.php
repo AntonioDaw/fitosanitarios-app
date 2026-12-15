@@ -11,6 +11,7 @@ use App\Traits\ApiResponser;
 class TipoController extends Controller
 {
     use ApiResponser;
+
     public function index(PaginationRequest $request)
     {
         $tiposPaginados = Tipo::paginate($request->perPage(), page: $request->pageNumber());
@@ -24,13 +25,13 @@ class TipoController extends Controller
     {
         $tipo = Tipo::find($id);
 
-        if (!$tipo) {
+        if (! $tipo) {
             return $this->notFound('Tipo no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new TipoResource($tipo)
+            'data' => new TipoResource($tipo),
         ], 200); // OK
     }
 
@@ -42,13 +43,9 @@ class TipoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Tipo creado correctamente.',
-            'data' => new TipoResource($tipo)
+            'data' => new TipoResource($tipo),
         ], 201);
     }
-
-
-
-
 
     public function update(TipoRequest $request, Tipo $tipo)
     {
@@ -59,7 +56,7 @@ class TipoController extends Controller
         if ($tipo->isClean()) {
             return response()->json([
                 'status' => 'info',
-                'message' => 'No hay cambios que actualizar.'
+                'message' => 'No hay cambios que actualizar.',
             ], 200);
         }
 
@@ -68,16 +65,17 @@ class TipoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Tipo actualizado correctamente.',
-            'data' => new TipoResource($tipo)
+            'data' => new TipoResource($tipo),
         ]);
     }
 
-    public function delete($id){
+    public function delete($id)
+    {
         // Buscar el tipo antes de eliminarlo
         $tipo = Tipo::find($id);
 
         // Verificar si el tipo existe
-        if (!$tipo) {
+        if (! $tipo) {
             return $this->notFound('Tipo no encontrado.');
         }
 
@@ -87,7 +85,7 @@ class TipoController extends Controller
         // Retornar la respuesta con el tipo eliminado
         return response()->json([
             'status' => 'success',
-            'data' => $tipo
+            'data' => $tipo,
         ], 200); // 200 OK
     }
 }

@@ -12,14 +12,13 @@ return new class extends Migration
     public function up(): void
     {
 
-            Schema::create('aplicacion_sector', function (Blueprint $table) {
-                $table->id();
-                $table->foreignId('aplicacion_id')->constrained()->onDelete('cascade');
-                $table->foreignId('sector_id')->constrained()->onDelete('cascade');
-                $table->decimal('litros_aplicados', 8, 2);
-                $table->unique(['aplicacion_id', 'sector_id']);
-            });
-
+        Schema::create('aplicacion_sector', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('aplicacion_id')->constrained()->onDelete('cascade');
+            $table->foreignId('sector_id')->constrained()->onDelete('cascade');
+            $table->decimal('litros_aplicados', 8, 2);
+            $table->unique(['aplicacion_id', 'sector_id']);
+        });
 
     }
 

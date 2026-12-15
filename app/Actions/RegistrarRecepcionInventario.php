@@ -21,12 +21,12 @@ class RegistrarRecepcionInventario
     {
         return DB::transaction(function () use ($datos, $actor, $registrar) {
             $producto = Producto::lockForUpdate()->findOrFail($datos['producto_id']);
-            if (!$producto->estado || $producto->unidad_base === null) {
+            if (! $producto->estado || $producto->unidad_base === null) {
                 throw ValidationException::withMessages(['producto_id' => 'El producto debe estar activo y tener unidad base.']);
             }
 
             $proveedor = Proveedor::sharedLock()->findOrFail($datos['proveedor_id']);
-            if (!$proveedor->estado) {
+            if (! $proveedor->estado) {
                 throw ValidationException::withMessages(['proveedor_id' => 'El proveedor debe estar activo.']);
             }
 

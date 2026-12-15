@@ -128,7 +128,7 @@ return new class extends Migration
     public function up(): void
     {
         $driver = DB::getDriverName();
-        if (!in_array($driver, ['mysql', 'sqlite'], true)) {
+        if (! in_array($driver, ['mysql', 'sqlite'], true)) {
             throw new LogicException('El inventario requiere un motor de base de datos verificado.');
         }
 

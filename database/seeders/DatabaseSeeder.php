@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Tipo;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -26,8 +25,6 @@ class DatabaseSeeder extends Seeder
             'role' => 'admin',
         ]);
 
-
-
         $this->call([
             TipoSeeder::class,
             CultivoSeeder::class,
@@ -40,5 +37,4 @@ class DatabaseSeeder extends Seeder
             TratamientoSeeder::class,
         ]);
     }
-
 }

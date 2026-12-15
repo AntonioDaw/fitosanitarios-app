@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** @property-read bool|null $cultivos_exists Indicador añadido por las consultas de catálogo. */
 class Sector extends Model
@@ -14,6 +14,7 @@ class Sector extends Model
     use HasFactory;
 
     protected $fillable = ['parcela_id', 'numero_sector'];
+
     /** @return BelongsToMany<Cultivo, $this> */
     public function cultivos(): BelongsToMany
     {
@@ -39,5 +40,4 @@ class Sector extends Model
             ->withPivot('litros_aplicados')
             ->withTimestamps();
     }
-
 }

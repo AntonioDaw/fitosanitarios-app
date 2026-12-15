@@ -8,7 +8,7 @@ use App\Models\Tratamiento;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Tratamiento>
+ * @extends Factory<Tratamiento>
  */
 class TratamientoFactory extends Factory
 {
@@ -43,11 +43,11 @@ class TratamientoFactory extends Factory
 
             $productosConCantidad = $productos->mapWithKeys(function ($producto) {
                 return [
-                    $producto->id => ['cantidad_por_100_litros' => fake()->randomFloat(2, 0.1, 10)]
+                    $producto->id => ['cantidad_por_100_litros' => fake()->randomFloat(2, 0.1, 10)],
                 ];
             })->toArray();
 
-            $tratamiento->productos()->sync($productosConCantidad);;
+            $tratamiento->productos()->sync($productosConCantidad);
         });
     }
 }

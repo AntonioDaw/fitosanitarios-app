@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Cultivo;
 use App\Models\Parcela;
+use App\Models\PartidaInventario;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\User;
 use App\Notifications\IncidenciaStock;
+use Brick\Math\BigDecimal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +31,7 @@ class InventoryMaintenanceTest extends TestCase
         $sqlite = $db->getDriverName() === 'sqlite' && $db->getDatabaseName() === ':memory:';
         $mysql = $db->getDriverName() === 'mysql' && $db->getConfig('host') === 'fitosanitarios-43-db'
             && $db->getDatabaseName() === 'fitosanitarios_43_test';
-        if (!app()->environment('testing') || (!$sqlite && !$mysql)) {
+        if (! app()->environment('testing') || (! $sqlite && ! $mysql)) {
             throw new LogicException('La suite de mantenimiento requiere una base descartable.');
         }
     }
@@ -232,11 +234,11 @@ class InventoryMaintenanceTest extends TestCase
             ->assertJsonPath('data.movimientos.0.valor_delta', '-1.81');
         $this->getJson(self::API.'/notificaciones/no-leidas')->assertOk()->assertJsonPath('data.no_leidas', 2);
         $this->assertDatabaseCount('incidencias_inventario', 2);
-        $partida = \App\Models\PartidaInventario::findOrFail($compra['partida_id']);
+        $partida = PartidaInventario::findOrFail($compra['partida_id']);
         $libro = $partida->movimientos()->get();
         $this->assertCount(5, $libro);
         foreach (['cantidad' => 6, 'valor' => 2] as $campo => $decimales) {
-            $suma = \Brick\Math\BigDecimal::sum('0', ...$libro->pluck($campo.'_delta')->all());
+            $suma = BigDecimal::sum('0', ...$libro->pluck($campo.'_delta')->all());
             $this->assertSame($partida->getAttribute($campo.'_disponible'), (string) $suma->toScale($decimales));
         }
         $this->assertSame('3.63', $partida->valor_disponible);
@@ -253,7 +255,9 @@ class InventoryMaintenanceTest extends TestCase
         return $this->postJson(self::API.'/adquisiciones', [
             'producto_id' => $producto->id, 'proveedor_id' => $proveedor->id, 'numero_lote' => $lote, 'cantidad' => $cantidad,
             'precio_total' => $valor, 'fecha_adquisicion' => $hoy->copy()->subDays(2)->toDateString(),
-            'caducidad' => match (true) { $caducada => $hoy->copy()->subDay()->toDateString(), $caducaHoy => $hoy->toDateString(), default => null },
+            'caducidad' => match (true) {
+                $caducada => $hoy->copy()->subDay()->toDateString(), $caducaHoy => $hoy->toDateString(), default => null
+            },
         ])->assertCreated()->json('data');
     }
 

@@ -32,7 +32,7 @@ class InventoryApplicationsTest extends TestCase
         $sqlite = $db->getDriverName() === 'sqlite' && $db->getDatabaseName() === ':memory:';
         $mysql = $db->getDriverName() === 'mysql' && $db->getConfig('host') === 'fitosanitarios-43-db'
             && $db->getDatabaseName() === 'fitosanitarios_43_test';
-        if (!app()->environment('testing') || (!$sqlite && !$mysql)) {
+        if (! app()->environment('testing') || (! $sqlite && ! $mysql)) {
             throw new LogicException('La suite de tratamientos requiere una base descartable.');
         }
     }
@@ -429,6 +429,7 @@ class InventoryApplicationsTest extends TestCase
             'nombre' => 'Proveedor sintético', 'direccion' => 'Prueba',
             'telefono' => '000000000', 'email' => 'proveedor@example.test', 'contacto' => 'Prueba',
         ]);
+
         return $this->postJson(self::API.'/inventario/adquisiciones', [
             'producto_id' => $producto, 'proveedor_id' => $proveedor->id, 'numero_lote' => $lote,
             'cantidad' => $cantidad, 'precio_total' => $precio,

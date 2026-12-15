@@ -34,7 +34,7 @@ class ApiExceptions
 
         $exceptions->report(function (Throwable $exception) {
             $request = request();
-            if (!self::matches($request)) {
+            if (! self::matches($request)) {
                 return;
             }
 
@@ -46,7 +46,7 @@ class ApiExceptions
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
             $status = $response->getStatusCode();
-            if (!self::matches($request) || $status < 500) {
+            if (! self::matches($request) || $status < 500) {
                 return $response;
             }
 
@@ -62,8 +62,8 @@ class ApiExceptions
                 ],
                 $request->is('api/usuarios', 'api/usuarios/*')
                     && ($request->isMethod('POST') || $request->isMethod('PUT')) => [
-                    'message' => 'No se pudo guardar el usuario.',
-                ],
+                        'message' => 'No se pudo guardar el usuario.',
+                    ],
                 default => ['message' => 'Error interno del servidor'],
             };
 

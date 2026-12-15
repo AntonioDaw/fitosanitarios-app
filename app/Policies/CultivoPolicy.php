@@ -9,6 +9,6 @@ class CultivoPolicy
 {
     public function update(User $actor, Cultivo $cultivo): bool
     {
-        return !$cultivo->sectores()->exists();
+        return ! $cultivo->sectores()->exists();
     }
 }

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use LogicException;
+use Mockery\VerificationDirector;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -62,10 +63,9 @@ class ApiErrorHandlingTest extends TestCase
         ])->assertHeader('X-Error-Id');
         $id = $response->headers->get('X-Error-Id');
         // Mockery devuelve un verificador cuando el nombre del método ya se ha indicado.
-        /** @var \Mockery\VerificationDirector $errores */
+        /** @var VerificationDirector $errores */
         $errores = $log->shouldHaveReceived('error');
-        $errores->once()->withArgs(fn (string $message, array $context) =>
-            $message === 'Fallo de la API.'
+        $errores->once()->withArgs(fn (string $message, array $context) => $message === 'Fallo de la API.'
             && $context === [
                 'error_id' => $id,
                 'method' => 'POST',

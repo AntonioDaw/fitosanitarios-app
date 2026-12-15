@@ -43,13 +43,13 @@ class ParcelaController extends Controller
     {
         $parcela = Parcela::with($this->sectoresConEstado())->find($id);
 
-        if (!$parcela) {
+        if (! $parcela) {
             return $this->notFound('Parcela no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new ParcelaResource($parcela)
+            'data' => new ParcelaResource($parcela),
         ], 200); // OK
     }
 
@@ -74,7 +74,7 @@ class ParcelaController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => new ParcelaResource($parcela) // incluir sectores en la respuesta
+            'data' => new ParcelaResource($parcela), // incluir sectores en la respuesta
         ], 201);
     }
 
@@ -94,7 +94,7 @@ class ParcelaController extends Controller
         // Devolvemos el parcela actualizado
         return response()->json([
             'status' => 'success',
-            'data' => $parcela
+            'data' => $parcela,
         ], 200);
     }
 
@@ -104,12 +104,13 @@ class ParcelaController extends Controller
         return ['sectors' => fn ($query) => $query->withExists('cultivos')];
     }
 
-    public function delete($id){
+    public function delete($id)
+    {
         // Buscar la parcela antes de eliminarla
         $parcela = Parcela::find($id);
 
         // Verificar si la parcela existe
-        if (!$parcela) {
+        if (! $parcela) {
             return $this->notFound('Parcela no encontrada.');
         }
 
@@ -119,7 +120,7 @@ class ParcelaController extends Controller
         // Retornar la respuesta con la parcela eliminada
         return response()->json([
             'status' => 'success',
-            'data' => $parcela
+            'data' => $parcela,
         ], 200); // 200 OK
     }
 }

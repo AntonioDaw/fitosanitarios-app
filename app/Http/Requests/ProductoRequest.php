@@ -29,12 +29,12 @@ class ProductoRequest extends ApiWriteRequest
                 'required',
                 'string',
                 'max:255',
-                'regex:/^[a-zA-Z0-9À-ÿ\s,.-]+$/u'
+                'regex:/^[a-zA-Z0-9À-ÿ\s,.-]+$/u',
             ],
             'presentacion' => [
                 'nullable',
                 'string',
-                'in:polvo,grano,liquido'
+                'in:polvo,grano,liquido',
             ],
             'uso' => [
                 'nullable',

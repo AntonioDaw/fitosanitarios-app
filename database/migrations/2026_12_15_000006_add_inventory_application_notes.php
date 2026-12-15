@@ -51,7 +51,7 @@ return new class extends Migration
             : collect();
         Schema::table('aplicaciones_inventario', $cambio);
         foreach ($triggers as $trigger) {
-            if (!DB::table('sqlite_master')->where('type', 'trigger')->where('name', $trigger->name)->exists()) {
+            if (! DB::table('sqlite_master')->where('type', 'trigger')->where('name', $trigger->name)->exists()) {
                 DB::unprepared($trigger->sql);
             }
         }

@@ -19,7 +19,7 @@ class EnviarAvisosInventario extends Command
 
     public function handle(): int
     {
-        if (!config('inventory.mail_enabled')) {
+        if (! config('inventory.mail_enabled')) {
             return self::SUCCESS;
         }
 
@@ -50,7 +50,7 @@ class EnviarAvisosInventario extends Command
     private function enviar(EntregaIncidencia $entrega): void
     {
         $destinatario = $entrega->destinatario;
-        if (!$destinatario?->activo || $destinatario->role !== 'admin' || !filter_var($destinatario->email, FILTER_VALIDATE_EMAIL)) {
+        if (! $destinatario?->activo || $destinatario->role !== 'admin' || ! filter_var($destinatario->email, FILTER_VALIDATE_EMAIL)) {
             $this->finalizar($entrega, Estado::Fallida);
 
             return;

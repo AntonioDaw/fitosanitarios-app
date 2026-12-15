@@ -41,21 +41,21 @@ class CultivoController extends Controller
     public function listaCultivos()
     {
         $cultivos = $this->cultivosConDatos()->get();
+
         return CultivoResource::collection($cultivos);
     }
-
 
     public function show($id)
     {
         $cultivo = $this->cultivosConDatos()->find($id);
 
-        if (!$cultivo) {
+        if (! $cultivo) {
             return $this->notFound('Cultivo no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new CultivoResource($cultivo)
+            'data' => new CultivoResource($cultivo),
         ], 200);
     }
 
@@ -67,7 +67,7 @@ class CultivoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Cultivo creado correctamente.',
-            'data' => new CultivoResource($cultivo)
+            'data' => new CultivoResource($cultivo),
         ], 201);
     }
 
@@ -80,19 +80,19 @@ class CultivoController extends Controller
         if ($cultivo->isClean()) {
             return response()->json([
                 'status' => 'info',
-                'message' => 'No hay cambios que actualizar.'
+                'message' => 'No hay cambios que actualizar.',
             ], 200);
         }
         if (Gate::denies('update', $cultivo)) {
             return response()->json([
-                'message' => 'No se puede modificar un cultivo que ya está plantado en un sector.'
+                'message' => 'No se puede modificar un cultivo que ya está plantado en un sector.',
             ], 403);
         }
         $cultivo->save();
 
         return response()->json([
             'status' => 'success',
-            'data' => new CultivoResource($this->cultivosConDatos()->findOrFail($cultivo->getKey()))
+            'data' => new CultivoResource($this->cultivosConDatos()->findOrFail($cultivo->getKey())),
         ]);
     }
 
@@ -102,7 +102,7 @@ class CultivoController extends Controller
         $cultivo = Cultivo::find($id);
 
         // Verificar si el cultivo existe
-        if (!$cultivo) {
+        if (! $cultivo) {
             return $this->notFound('Cultivo no encontrado.');
         }
 
@@ -112,10 +112,9 @@ class CultivoController extends Controller
         // Retornar la respuesta con el tipo eliminado
         return response()->json([
             'status' => 'success',
-            'data' => $cultivo
+            'data' => $cultivo,
         ], 200); // 200 OK
     }
-
 
     public function plantarSector(PlantacionRequest $request, $cultivoId)
     {
@@ -143,7 +142,7 @@ class CultivoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Cultivos del tipo especificado obtenidos correctamente.',
-            'data' => $cultivosResource
+            'data' => $cultivosResource,
         ], 200);
     }
 
@@ -152,5 +151,3 @@ class CultivoController extends Controller
         return Cultivo::with('tipo')->withExists('sectores');
     }
 }
-
-

@@ -8,12 +8,14 @@ use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\Tipo;
 use App\Models\Tratamiento;
+use App\Models\TratamientoVersion;
 use App\Models\UnidadProducto;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
+use Tymon\JWTAuth\JWTGuard;
 
 class MySqlIntegrityTest extends TestCase
 {
@@ -22,7 +24,7 @@ class MySqlIntegrityTest extends TestCase
         parent::setUp();
 
         $connection = DB::connection();
-        if (!$this->app->environment('testing') || $connection->getDriverName() !== 'mysql'
+        if (! $this->app->environment('testing') || $connection->getDriverName() !== 'mysql'
             || $connection->getConfig('host') !== 'fitosanitarios-43-db'
             || $connection->getDatabaseName() !== 'fitosanitarios_43_test') {
             throw new LogicException('Ejecute esta suite con run-mysql.ps1 y su MySQL descartable.');
@@ -158,7 +160,7 @@ class MySqlIntegrityTest extends TestCase
     public function test_concurrent_publications_do_not_overwrite_the_same_expected_recipe(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $version = \App\Models\TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $version = TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
         $product = Producto::factory()->create(['estado' => true, 'unidad_base' => 'l']);
         $version->productos()->create([
             'producto_id' => $product->id, 'nombre_producto' => $product->nombre,
@@ -181,7 +183,7 @@ class MySqlIntegrityTest extends TestCase
     public function test_registration_waits_for_publication_but_keeps_the_recipe_for_its_effective_instant(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $version = \App\Models\TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $version = TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
         $tratamiento = $version->tratamiento;
         $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
         $version->productos()->create([
@@ -315,7 +317,7 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame([201, 200], array_column(array_slice($resultados, 1), 'status'));
         $this->assertContains($resultados[0]['status'], [201, 409]);
         $ajustado = $resultados[0]['status'] === 201;
-        if (!$ajustado) {
+        if (! $ajustado) {
             $this->assertSame('SALDO_DESACTUALIZADO', $resultados[0]['body']['code']);
         }
         $this->assertSame($ajustado ? '1.500000' : '2.000000',
@@ -361,7 +363,7 @@ class MySqlIntegrityTest extends TestCase
     private function runConcurrently(User $actor, string $table, int $id, array $requests): array
     {
         $guard = auth('api');
-        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
+        $this->assertInstanceOf(JWTGuard::class, $guard);
         // Los procesos validan JWT reales con su propio reloj. La emisión queda fuera del borde de arranque.
         $emitido = now('UTC')->subSeconds(3)->timestamp;
         $guard->claims(['iat' => $emitido, 'nbf' => $emitido]);
@@ -394,7 +396,7 @@ class MySqlIntegrityTest extends TestCase
                         return;
                     }
                     foreach ($processes as $process) {
-                        if (!$process->isRunning()) {
+                        if (! $process->isRunning()) {
                             $this->fail($process->getErrorOutput().$process->getOutput());
                         }
                     }

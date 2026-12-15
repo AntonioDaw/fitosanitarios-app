@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Model;
 
 class Aplicacion extends Model
 {
@@ -30,7 +30,6 @@ class Aplicacion extends Model
         return $this->belongsToMany(Sector::class)
             ->withPivot('litros_aplicados');
     }
-
 
     /** @return BelongsToMany<UnidadProducto, $this> */
     public function unidadesProducto(): BelongsToMany
@@ -61,7 +60,7 @@ class Aplicacion extends Model
             $cantidadUsada = ($litros / 100) * $cantidadPor100;
 
             // Acumulamos por cada producto
-            if (!isset($resultados[$producto->id])) {
+            if (! isset($resultados[$producto->id])) {
                 $resultados[$producto->id] = [
                     'nombre' => $producto->nombre,
                     'cantidad_total' => 0,
@@ -79,6 +78,4 @@ class Aplicacion extends Model
     {
         return $this->belongsTo(User::class);
     }
-
 }
-

@@ -37,7 +37,7 @@ class InventarioDemoSeeder extends Seeder
      */
     public function run(): void
     {
-        if (!app()->environment('testing', 'local')) {
+        if (! app()->environment('testing', 'local')) {
             throw new LogicException('El seeder de inventario se reserva para pruebas y demostración local.');
         }
 

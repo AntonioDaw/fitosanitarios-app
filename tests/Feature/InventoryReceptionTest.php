@@ -30,7 +30,7 @@ class InventoryReceptionTest extends TestCase
         $sqlite = $connection->getDriverName() === 'sqlite' && $connection->getDatabaseName() === ':memory:';
         $mysql = $connection->getDriverName() === 'mysql' && $connection->getConfig('host') === 'fitosanitarios-43-db'
             && $connection->getDatabaseName() === 'fitosanitarios_43_test';
-        if (!app()->environment('testing') || (!$sqlite && !$mysql)) {
+        if (! app()->environment('testing') || (! $sqlite && ! $mysql)) {
             throw new LogicException('La suite de inventario requiere la base descartable de pruebas.');
         }
     }

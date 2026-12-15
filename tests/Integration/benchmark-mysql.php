@@ -5,6 +5,7 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Tymon\JWTAuth\JWTGuard;
 
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
@@ -16,7 +17,7 @@ set_exception_handler(function (Throwable $exception): never {
     exit(1);
 });
 
-if (!$app->environment('testing') || DB::connection()->getDriverName() !== 'mysql'
+if (! $app->environment('testing') || DB::connection()->getDriverName() !== 'mysql'
     || DB::connection()->getConfig('host') !== 'fitosanitarios-43-db'
     || DB::connection()->getDatabaseName() !== 'fitosanitarios_43_test'
     || DB::table('users')->exists()) {
@@ -26,7 +27,7 @@ if (!$app->environment('testing') || DB::connection()->getDriverName() !== 'mysq
 Carbon::setTestNow('2026-12-14 12:00:00');
 $admin = User::create(['name' => 'Benchmark', 'email' => 'benchmark@example.test', 'password' => 'fixture', 'role' => 'admin']);
 $guard = auth('api');
-if (!$guard instanceof \Tymon\JWTAuth\JWTGuard) {
+if (! $guard instanceof JWTGuard) {
     throw new LogicException('El benchmark requiere el guard JWT.');
 }
 $token = $guard->login($admin);

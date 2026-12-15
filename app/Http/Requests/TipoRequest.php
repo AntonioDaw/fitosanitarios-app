@@ -17,8 +17,6 @@ class TipoRequest extends ApiWriteRequest
 
     /**
      * Determina las validaciones que se aplican a la solicitud.
-     *
-     * @return array
      */
     public function rules(): array
     {
@@ -30,10 +28,9 @@ class TipoRequest extends ApiWriteRequest
             'icono' => 'required|string|max:255|regex:/^([a-zA-Z0-9\-\_]+)\.png$/',
         ];
     }
+
     /**
      * Obtiene mensajes personalizados para las validaciones.
-     *
-     * @return array
      */
     public function messages(): array
     {

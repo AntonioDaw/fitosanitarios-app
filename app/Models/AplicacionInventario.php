@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoAplicacionInventario;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,9 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * El registro UTC lo genera la base. El día de realización es civil.
  *
- * @property-read \Carbon\CarbonImmutable $fecha_realizacion
+ * @property-read CarbonImmutable $fecha_realizacion
  * @property-write string $fecha_realizacion
- * @property-read \Carbon\CarbonImmutable|null $rechazada_en
+ * @property-read CarbonImmutable|null $rechazada_en
  * @property-read int|null $rechazada_por
  * @property-read string|null $motivo_rechazo
  * @property-read string|null $observaciones

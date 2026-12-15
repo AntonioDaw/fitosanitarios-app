@@ -28,7 +28,7 @@ class PublicarRecetaInventario
         $lineas = [];
         foreach ($entradas as $indice => $entrada) {
             $producto = $productos->get((int) $entrada['producto_id']);
-            if (!$producto?->estado || $producto->unidad_base === null) {
+            if (! $producto?->estado || $producto->unidad_base === null) {
                 throw ValidationException::withMessages(["productos.$indice.producto_id" => 'El producto debe estar activo y tener unidad base.']);
             }
             $unidad = $producto->unidad_base === UnidadBaseInventario::Litros ? 'ml/L' : 'g/L';

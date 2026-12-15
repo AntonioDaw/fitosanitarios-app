@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources;
 
-use Illuminate\Http\Request;
+use App\Models\Tratamiento;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Tratamiento */
+/** @mixin Tratamiento */
 class TratamientoResource extends JsonResource
 {
     /**
@@ -21,8 +21,8 @@ class TratamientoResource extends JsonResource
             'descripcion' => $this->descripcion,
             'cultivos' => CultivoTratamientoResource::collection($this->cultivos),
             'productos' => ProductoTratamientoResource::collection($this->productos),
-            'created_at'=> $this->created_at->toDateTimeString(),
-            'estado' => $this->estado
+            'created_at' => $this->created_at->toDateTimeString(),
+            'estado' => $this->estado,
         ];
     }
 }

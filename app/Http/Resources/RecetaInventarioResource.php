@@ -3,10 +3,11 @@
 namespace App\Http\Resources;
 
 use App\Enums\UnidadBaseInventario;
+use App\Models\TratamientoVersion;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\TratamientoVersion */
+/** @mixin TratamientoVersion */
 class RecetaInventarioResource extends JsonResource
 {
     public function toArray(Request $request): array

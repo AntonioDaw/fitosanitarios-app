@@ -23,7 +23,7 @@ trait ApiResponser
                 'last_page' => $paginator->lastPage(),
                 'next_page' => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
                 'prev_page' => $paginator->currentPage() > 1 ? $paginator->currentPage() - 1 : null,
-            ]
+            ],
         ]);
     }
 
@@ -32,5 +32,3 @@ trait ApiResponser
         return response()->json(['status' => 'error', 'message' => $message], 404);
     }
 }
-
-

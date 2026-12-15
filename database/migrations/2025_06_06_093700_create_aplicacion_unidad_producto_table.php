@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
 
-            Schema::create('aplicacion_unidad_producto', function (Blueprint $table) {
-                $table->id();
-                $table->foreignId('aplicacion_id')->constrained('aplicacions')->onDelete('cascade');
-                $table->foreignId('unidad_producto_id')->constrained('unidad_productos')->onDelete('cascade');
-            });
+        Schema::create('aplicacion_unidad_producto', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('aplicacion_id')->constrained('aplicacions')->onDelete('cascade');
+            $table->foreignId('unidad_producto_id')->constrained('unidad_productos')->onDelete('cascade');
+        });
 
     }
 

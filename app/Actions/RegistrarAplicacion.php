@@ -33,7 +33,7 @@ class RegistrarAplicacion
 
             foreach ($data['unidad_productos'] as $index => $item) {
                 $unidad = $unidades->get((int) $item['id']);
-                if ($unidad === null || !in_array((int) $unidad->producto_id, $productoIds, true)) {
+                if ($unidad === null || ! in_array((int) $unidad->producto_id, $productoIds, true)) {
                     $errors["unidad_productos.$index.id"] = 'La unidad seleccionada no pertenece a un producto del tratamiento.';
                 } elseif ($unidad->estado >= $item['estado']) {
                     $errors["unidad_productos.$index.estado"] = 'No puedes revertir el estado hacia atras.';

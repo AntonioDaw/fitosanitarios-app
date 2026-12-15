@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 class UsuarioController extends Controller
 {
     use ApiResponser;
+
     public function index(CatalogListRequest $request)
     {
         $search = $request->validated('search');
@@ -37,13 +38,13 @@ class UsuarioController extends Controller
     {
         $usuario = User::find($id);
 
-        if (!$usuario) {
+        if (! $usuario) {
             return $this->notFound('Usuario no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new  UserResource($usuario)
+            'data' => new UserResource($usuario),
         ], 200); // OK
     }
 
@@ -63,7 +64,6 @@ class UsuarioController extends Controller
             'data' => $user,
         ], 201);
     }
-
 
     public function update(UsuarioRequest $request, User $usuario)
     {
@@ -86,12 +86,13 @@ class UsuarioController extends Controller
         ], 200);
     }
 
-    public function destroy($id){
+    public function destroy($id)
+    {
         // Buscar la usuario antes de eliminarla
         $usuario = User::find($id);
 
         // Verificar si la usuario existe
-        if (!$usuario) {
+        if (! $usuario) {
             return $this->notFound('Usuario no encontrado.');
         }
 
@@ -101,7 +102,7 @@ class UsuarioController extends Controller
         // Retornar la respuesta con la usuario eliminada
         return response()->json([
             'status' => 'success',
-            'data' => $usuario
+            'data' => $usuario,
         ], 200); // 200 OK
     }
 }

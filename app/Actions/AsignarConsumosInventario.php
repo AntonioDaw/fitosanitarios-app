@@ -65,7 +65,7 @@ class AsignarConsumosInventario
                         'moneda' => $partida->moneda, 'cantidad' => (string) $cantidad, 'coste' => (string) $coste,
                     ];
                 }
-                if (!$restante->isZero()) {
+                if (! $restante->isZero()) {
                     $faltantes[] = [
                         'consumo_id' => $consumo->id, 'producto_id' => $consumo->producto_id, 'lote_id' => $loteId ?: null,
                         'requerida' => (string) $solicitada, 'utilizable' => (string) $solicitada->minus($restante),
@@ -96,7 +96,7 @@ class AsignarConsumosInventario
         foreach ($consumos as $consumo) {
             $pedidas = $seleccion[$consumo->id] ?? [];
             $total = BigDecimal::sum(BigDecimal::zero(), ...array_values($pedidas));
-            if (!$total->isEqualTo($consumo->cantidad)) {
+            if (! $total->isEqualTo($consumo->cantidad)) {
                 throw ValidationException::withMessages(['asignaciones' => 'Los lotes deben cubrir exactamente la cantidad de cada consumo.']);
             }
             ksort($seleccion[$consumo->id]);

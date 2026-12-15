@@ -2,10 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Parcela;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Parcela>
+ * @extends Factory<Parcela>
  */
 class ParcelaFactory extends Factory
 {

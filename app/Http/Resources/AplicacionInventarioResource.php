@@ -2,11 +2,13 @@
 
 namespace App\Http\Resources;
 
+use App\Models\AplicacionInventario;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 
-/** @mixin \App\Models\AplicacionInventario */
+/** @mixin AplicacionInventario */
 class AplicacionInventarioResource extends JsonResource
 {
     public const RELACIONES = ['parcelas.sectores', 'parcelas.consumos', 'productos',
@@ -18,11 +20,13 @@ class AplicacionInventarioResource extends JsonResource
         $totales = [];
         $parcelas = $this->parcelas->map(function ($parcela) use (&$agua, &$totales): array {
             $agua = $agua->plus($parcela->litros_agua);
+
             return [
                 'parcela_id' => $parcela->parcela_id, 'cobertura' => $parcela->cobertura->value,
                 'litros_agua' => $parcela->litros_agua, 'sectores_ids' => $parcela->sectores->pluck('sector_id')->values(),
                 'consumos' => $parcela->consumos->map(function ($consumo) use (&$totales): array {
                     $totales[$consumo->producto_id] = ($totales[$consumo->producto_id] ?? BigDecimal::zero())->plus($consumo->cantidad);
+
                     return ['producto_id' => $consumo->producto_id, 'cantidad' => $consumo->cantidad];
                 })->values(),
             ];
@@ -54,7 +58,7 @@ class AplicacionInventarioResource extends JsonResource
     }
 
     /** Los importes se reconstruyen exclusivamente a partir de las salidas inmutables de aprobación. */
-    private function economia(\Illuminate\Support\Collection $movimientos): array
+    private function economia(Collection $movimientos): array
     {
         $parcelaPorConsumo = [];
         foreach ($this->parcelas as $parcela) {

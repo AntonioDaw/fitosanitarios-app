@@ -132,7 +132,7 @@ class RegistrarAplicacionPendiente
         } else {
             $valido = $datos['fecha_realizacion'] < $fin->setTimezone('Europe/Madrid')->toDateString();
         }
-        if (!$valido) {
+        if (! $valido) {
             throw ValidationException::withMessages(['realizada_en' => 'Indica un instante de realización anterior al fin de vigencia del tratamiento.']);
         }
     }
@@ -152,7 +152,7 @@ class RegistrarAplicacionPendiente
             $compatibles = $sectores->where('cultivo_compatible', true)->pluck('id')->all();
             $completa = $parcela['cobertura'] === 'completa';
             if (array_diff($elegidos, $sectorIds) !== [] || ($completa && count($elegidos) !== $sectores->count())
-                || (!$completa && count($elegidos) === $sectores->count())) {
+                || (! $completa && count($elegidos) === $sectores->count())) {
                 throw ValidationException::withMessages([
                     "parcelas.$indice.sectores_ids" => 'Los sectores deben pertenecer a la parcela y corresponder a la cobertura indicada.',
                 ]);

@@ -10,7 +10,7 @@ class IntegerInput implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (!is_int($value) && !is_string($value)) {
+        if (! is_int($value) && ! is_string($value)) {
             $fail('validation.integer')->translate();
         }
     }

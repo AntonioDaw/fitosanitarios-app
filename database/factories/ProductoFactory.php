@@ -2,10 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Producto;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Producto>
+ * @extends Factory<Producto>
  */
 class ProductoFactory extends Factory
 {
@@ -17,7 +18,7 @@ class ProductoFactory extends Factory
     public function definition(): array
     {
         return [
-            'nombre' => $this->faker->unique()->word() . ' ' . $this->faker->unique()->randomNumber(3), // ejemplo: Fertilizante 123
+            'nombre' => $this->faker->unique()->word().' '.$this->faker->unique()->randomNumber(3), // ejemplo: Fertilizante 123
             'sustancia_activa' => $this->faker->word(),
             'presentacion' => $this->faker->randomElement(['grano', 'liquido', 'polvo']),
             'uso' => $this->faker->sentence(3),

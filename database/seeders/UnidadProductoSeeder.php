@@ -3,8 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\UnidadProducto;
-use Faker\Factory;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class UnidadProductoSeeder extends Seeder

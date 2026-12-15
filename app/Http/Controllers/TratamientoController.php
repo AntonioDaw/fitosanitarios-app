@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Gate;
 class TratamientoController extends Controller
 {
     use ApiResponser;
+
     public function index(PaginationRequest $request)
     {
         $tratamientosPaginados = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
@@ -26,7 +27,7 @@ class TratamientoController extends Controller
     {
         $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')->find($id);
 
-        if (!$tratamiento) {
+        if (! $tratamiento) {
             return $this->notFound('Tratamiento no encontrado');
         }
 
@@ -57,7 +58,7 @@ class TratamientoController extends Controller
         return DB::transaction(function () use ($request, $id) {
             $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->lockForUpdate()->find($id);
 
-            if (!$tratamiento) {
+            if (! $tratamiento) {
                 return $this->notFound('Tratamiento no encontrado');
             }
 
@@ -72,9 +73,10 @@ class TratamientoController extends Controller
             $tratamiento->save();
 
             $this->syncRelaciones($tratamiento, $validated);
+
             return response()->json([
                 'status' => 'success',
-                'data' => new TratamientoResource($tratamiento->load($this->relacionesDeVista()))
+                'data' => new TratamientoResource($tratamiento->load($this->relacionesDeVista())),
             ], 200);
         }, attempts: 3);
     }
@@ -93,7 +95,7 @@ class TratamientoController extends Controller
                     break;
                 case 2:
                     return response()->json([
-                        'message' => 'El tratamiento ya está terminado y no puede avanzar más.'
+                        'message' => 'El tratamiento ya está terminado y no puede avanzar más.',
                     ], 400);
             }
 
@@ -101,7 +103,7 @@ class TratamientoController extends Controller
 
             return response()->json([
                 'message' => 'Estado del tratamiento actualizado.',
-                'nuevo_estado' => $tratamiento->estado
+                'nuevo_estado' => $tratamiento->estado,
             ]);
         }, attempts: 3);
     }
@@ -111,7 +113,7 @@ class TratamientoController extends Controller
         return DB::transaction(function () use ($id) {
             $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->lockForUpdate()->find($id);
 
-            if (!$tratamiento) {
+            if (! $tratamiento) {
                 return $this->notFound('Tratamiento no encontrado');
             }
 
@@ -119,12 +121,11 @@ class TratamientoController extends Controller
                 return response()->json(['error' => 'No se puede borrar un tratamiento activo, quiza olvidaste finalizarlo.'], 403);
             }
 
-
             $tratamiento->delete();
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Tratamiento eliminado correctamente'
+                'message' => 'Tratamiento eliminado correctamente',
             ], 200);
         }, attempts: 3);
     }

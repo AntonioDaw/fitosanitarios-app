@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\SeveridadIncidencia;
 use App\Http\Requests\PaginationRequest;
 use App\Models\IncidenciaInventario;
+use App\Models\User;
 use App\Notifications\IncidenciaStock;
 use App\Traits\ApiResponser;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -73,7 +74,7 @@ class IncidenciaInventarioController extends Controller
         return response()->json(['status' => 'success', 'data' => ['marcadas' => $total]]);
     }
 
-    /** @return MorphMany<DatabaseNotification, \App\Models\User> */
+    /** @return MorphMany<DatabaseNotification, User> */
     private function buzon(Request $request): MorphMany
     {
         $usuario = $request->user('api');

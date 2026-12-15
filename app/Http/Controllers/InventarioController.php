@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Actions\ActualizarIncidenciasInventario;
 use App\Actions\AjustarInventario;
-use App\Enums\TipoOperacionInventario;
-use App\Http\Requests\AjusteInventarioRequest;
 use App\Actions\RegistrarMovimientoInventario;
 use App\Actions\RegistrarRecepcionInventario;
+use App\Enums\TipoOperacionInventario;
+use App\Http\Requests\AjusteInventarioRequest;
 use App\Http\Requests\ConsultaInventarioRequest;
 use App\Http\Requests\RecepcionInventarioRequest;
 use App\Models\Adquisicion;
@@ -16,10 +16,10 @@ use App\Models\Producto;
 use App\Traits\ApiResponser;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 

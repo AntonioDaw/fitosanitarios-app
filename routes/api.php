@@ -61,108 +61,100 @@ Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->gro
 Route::middleware('auth:api')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
-Route::get('/tipos/{id}', [TipoController::class, 'show'])->whereNumber('id');
-Route::get('/tipos', [TipoController::class, 'index']);
+    Route::get('/tipos/{id}', [TipoController::class, 'show'])->whereNumber('id');
+    Route::get('/tipos', [TipoController::class, 'index']);
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('/tipos', [TipoController::class, 'store']);
         Route::put('/tipos/{tipo}', [TipoController::class, 'update'])->whereNumber('tipo');
         Route::delete('/tipos/{id}', [TipoController::class, 'delete'])->whereNumber('id');
     });
 
-
-Route::get('/cultivos', [CultivoController::class, 'index'])->name('api.cultivos.index');
-Route::get('/cultivos/{id}', [CultivoController::class, 'show'])->whereNumber('id');
-Route::get('/tipos/{tipoId}/cultivos', [CultivoController::class, 'cultivosTipo']);
-Route::get('/listacultivos', [CultivoController::class, 'listaCultivos']);
+    Route::get('/cultivos', [CultivoController::class, 'index'])->name('api.cultivos.index');
+    Route::get('/cultivos/{id}', [CultivoController::class, 'show'])->whereNumber('id');
+    Route::get('/tipos/{tipoId}/cultivos', [CultivoController::class, 'cultivosTipo']);
+    Route::get('/listacultivos', [CultivoController::class, 'listaCultivos']);
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('/cultivos', [CultivoController::class, 'store']);
-Route::put('/cultivos/{cultivo}', [CultivoController::class, 'update'])->whereNumber('cultivo');
-Route::delete('/cultivos/{id}', [CultivoController::class, 'delete'])->whereNumber('id');
+        Route::post('/cultivos', [CultivoController::class, 'store']);
+        Route::put('/cultivos/{cultivo}', [CultivoController::class, 'update'])->whereNumber('cultivo');
+        Route::delete('/cultivos/{id}', [CultivoController::class, 'delete'])->whereNumber('id');
         Route::post('/cultivos/plantar/{cultivoId}', [CultivoController::class, 'plantarSector'])->whereNumber('cultivoId');
 
     });
 
-
-Route::get('/parcelas', [ParcelaController::class, 'index'])->name('api.parcelas.index');
-Route::get('/parcelas/{id}', [ParcelaController::class, 'show'])->whereNumber('id');
+    Route::get('/parcelas', [ParcelaController::class, 'index'])->name('api.parcelas.index');
+    Route::get('/parcelas/{id}', [ParcelaController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('/parcelas', [ParcelaController::class, 'store']);
         Route::put('/parcelas/{parcela}', [ParcelaController::class, 'update'])->whereNumber('parcela');
-        Route::delete('/parcelas/{id}',[ParcelaController::class, 'delete'])->whereNumber('id');
+        Route::delete('/parcelas/{id}', [ParcelaController::class, 'delete'])->whereNumber('id');
     });
 
-
-
-Route::get('/sectores', [SectorController::class, 'index']);
-Route::get('/sectores/vacios', [SectorController::class, 'sectoresSinCultivos']);
-Route::get('/sectores/tipo', [SectorController::class, 'sectoresCultivos']);
-Route::get('/sectores/{id}', [SectorController::class, 'show'])->whereNumber('id');
+    Route::get('/sectores', [SectorController::class, 'index']);
+    Route::get('/sectores/vacios', [SectorController::class, 'sectoresSinCultivos']);
+    Route::get('/sectores/tipo', [SectorController::class, 'sectoresCultivos']);
+    Route::get('/sectores/{id}', [SectorController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('/sectores', [SectorController::class, 'store']);
         Route::put('/sectores/{sector}', [SectorController::class, 'update'])->whereNumber('sector');
         Route::delete('/sectores/{sector}', [SectorController::class, 'delete'])->whereNumber('sector');
     });
-Route::get('/sectores/cultivos/{nombre}', [SectorController::class, 'sectoresCultivos']);
+    Route::get('/sectores/cultivos/{nombre}', [SectorController::class, 'sectoresCultivos']);
 
-Route::get('/proveedores', [ProveedorController::class, 'index']);
-Route::get('/proveedores/{id}', [ProveedorController::class, 'show'])->whereNumber('id');
+    Route::get('/proveedores', [ProveedorController::class, 'index']);
+    Route::get('/proveedores/{id}', [ProveedorController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('/proveedores', [ProveedorController::class, 'store']);
-Route::put('/proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor')
-    ->missing(fn () => response()->json(['status' => 'error', 'message' => 'Proveedor no encontrado'], 404));
-Route::delete('/proveedores/{id}', [ProveedorController::class, 'delete'])->whereNumber('id');
-Route::patch('/proveedores/{id}/toggle-estado', [ProveedorController::class, 'toggleEstado'])->whereNumber('id');
+        Route::post('/proveedores', [ProveedorController::class, 'store']);
+        Route::put('/proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor')
+            ->missing(fn () => response()->json(['status' => 'error', 'message' => 'Proveedor no encontrado'], 404));
+        Route::delete('/proveedores/{id}', [ProveedorController::class, 'delete'])->whereNumber('id');
+        Route::patch('/proveedores/{id}/toggle-estado', [ProveedorController::class, 'toggleEstado'])->whereNumber('id');
     });
 
-Route::get('productos', [ProductoController::class, 'index'])->name('api.productos.index');
-Route::get('productos/{producto}', [ProductoController::class, 'show']);
+    Route::get('productos', [ProductoController::class, 'index'])->name('api.productos.index');
+    Route::get('productos/{producto}', [ProductoController::class, 'show']);
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('productos', [ProductoController::class, 'store']);
-Route::put('productos/{producto}', [ProductoController::class, 'update']);
-Route::patch('productos/{producto}', [ProductoController::class, 'update']);
-Route::delete('productos/{id}', [ProductoController::class, 'destroy']);
+        Route::post('productos', [ProductoController::class, 'store']);
+        Route::put('productos/{producto}', [ProductoController::class, 'update']);
+        Route::patch('productos/{producto}', [ProductoController::class, 'update']);
+        Route::delete('productos/{id}', [ProductoController::class, 'destroy']);
     });
-Route::get('/listaproductos', [ProductoController::class, 'listaProductos']);
+    Route::get('/listaproductos', [ProductoController::class, 'listaProductos']);
 
-Route::get('unidadproductos', [UnidadProductoController::class, 'index']);
-Route::get('unidadproductos/{id}', [UnidadProductoController::class, 'show'])->whereNumber('id');
+    Route::get('unidadproductos', [UnidadProductoController::class, 'index']);
+    Route::get('unidadproductos/{id}', [UnidadProductoController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('unidadproductos', [UnidadProductoController::class, 'store']);
-Route::put('unidadproductos/{unidadProducto}', [UnidadProductoController::class, 'update'])->whereNumber('unidadProducto');
-Route::delete('unidadproductos/{id}', [UnidadProductoController::class, 'destroy'])->whereNumber('id');
-Route::post('/unidadproductos/lote', [UnidadProductoController::class, 'storeLote']);
+        Route::post('unidadproductos', [UnidadProductoController::class, 'store']);
+        Route::put('unidadproductos/{unidadProducto}', [UnidadProductoController::class, 'update'])->whereNumber('unidadProducto');
+        Route::delete('unidadproductos/{id}', [UnidadProductoController::class, 'destroy'])->whereNumber('id');
+        Route::post('/unidadproductos/lote', [UnidadProductoController::class, 'storeLote']);
     });
 
-
-Route::get('tratamientos', [TratamientoController::class, 'index']);
-Route::get('tratamientos/form', [TratamientoController::class, 'tratamientosForm']);
-Route::get('tratamientos/{id}', [TratamientoController::class, 'show'])->whereNumber('id');
+    Route::get('tratamientos', [TratamientoController::class, 'index']);
+    Route::get('tratamientos/form', [TratamientoController::class, 'tratamientosForm']);
+    Route::get('tratamientos/{id}', [TratamientoController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('tratamientos', [TratamientoController::class, 'store']);
-Route::put('tratamientos/{tratamiento}', [TratamientoController::class, 'update'])->whereNumber('tratamiento');
-Route::delete('tratamientos/{id}', [TratamientoController::class, 'destroy'])->whereNumber('id');
-Route::post('/tratamientos/{id}/avanzar', [TratamientoController::class, 'avanzarEstado'])->whereNumber('id');
+        Route::post('tratamientos', [TratamientoController::class, 'store']);
+        Route::put('tratamientos/{tratamiento}', [TratamientoController::class, 'update'])->whereNumber('tratamiento');
+        Route::delete('tratamientos/{id}', [TratamientoController::class, 'destroy'])->whereNumber('id');
+        Route::post('/tratamientos/{id}/avanzar', [TratamientoController::class, 'avanzarEstado'])->whereNumber('id');
     });
-Route::get('tratamientos/tipo/{id}', [TratamientoController::class, 'tratamientosTipo'])->name('api.tratamientos.tipo');
+    Route::get('tratamientos/tipo/{id}', [TratamientoController::class, 'tratamientosTipo'])->name('api.tratamientos.tipo');
 
-
-Route::post('aplicaciones', [AplicacionController::class, 'store']);
-Route::get('aplicaciones', [AplicacionController::class, 'index']);
-Route::get('aplicaciones/{id}', [AplicacionController::class, 'show'])->whereNumber('id');
+    Route::post('aplicaciones', [AplicacionController::class, 'store']);
+    Route::get('aplicaciones', [AplicacionController::class, 'index']);
+    Route::get('aplicaciones/{id}', [AplicacionController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
-Route::post('aplicaciones/aprobar/{id}', [AplicacionController::class, 'aprobar'])->whereNumber('id');
-Route::post('aplicaciones/rechazar/{id}', [AplicacionController::class, 'rechazar'])->whereNumber('id');
+        Route::post('aplicaciones/aprobar/{id}', [AplicacionController::class, 'aprobar'])->whereNumber('id');
+        Route::post('aplicaciones/rechazar/{id}', [AplicacionController::class, 'rechazar'])->whereNumber('id');
         Route::delete('aplicaciones/{aplicacion}', [AplicacionController::class, 'destroy'])->whereNumber('aplicacion');
     });
 
     Route::get('/usuarios', [UsuarioController::class, 'index'])->name('api.usuarios.index');
     Route::get('usuarios/{id}', [UsuarioController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
-    Route::post('/usuarios', [UsuarioController::class, 'store']);
-    Route::delete('usuarios/{id}', [UsuarioController::class, 'destroy'])->whereNumber('id');
-    Route::put('usuarios/{usuario}', [UsuarioController::class, 'update'])->whereNumber('usuario')
+        Route::post('/usuarios', [UsuarioController::class, 'store']);
+        Route::delete('usuarios/{id}', [UsuarioController::class, 'destroy'])->whereNumber('id');
+        Route::put('usuarios/{usuario}', [UsuarioController::class, 'update'])->whereNumber('usuario')
             ->missing(fn () => response()->json(['message' => 'Usuario no encontrado.'], 404));
     });
 });
-
-

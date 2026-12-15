@@ -7,7 +7,6 @@ use Illuminate\Validation\Rule;
 
 class ParcelaRequest extends ApiWriteRequest
 {
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -15,7 +14,6 @@ class ParcelaRequest extends ApiWriteRequest
     {
         return true;
     }
-
 
     public function rules(): array
     {
@@ -52,8 +50,6 @@ class ParcelaRequest extends ApiWriteRequest
 
     /**
      * Obtiene mensajes personalizados para las validaciones.
-     *
-     * @return array
      */
     public function messages(): array
     {

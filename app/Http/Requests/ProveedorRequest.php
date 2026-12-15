@@ -31,7 +31,7 @@ class ProveedorRequest extends ApiWriteRequest
                 'string',
                 'max:255',
                 Rule::unique('proveedors', 'nombre')->ignore($proveedorId),
-                'regex:/^[\pL\s\-\.\']+$/u' // Letras, espacios, guiones, puntos, comillas
+                'regex:/^[\pL\s\-\.\']+$/u', // Letras, espacios, guiones, puntos, comillas
             ],
             'nif' => [
                 'required',
@@ -62,7 +62,7 @@ class ProveedorRequest extends ApiWriteRequest
                 'string',
                 'max:100',
                 'regex:/^[\pL\s\-\.]+$/u',
-            ]
+            ],
         ];
     }
 

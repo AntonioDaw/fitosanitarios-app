@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\ValidationRule;
+
 class CultivoRequest extends ApiWriteRequest
 {
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -16,20 +17,18 @@ class CultivoRequest extends ApiWriteRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-                'nombre' => 'required|string|max:255',
-                'tipo_id' => ['bail', 'required', 'integer', 'min:1', 'exists:tipos,id'],
-            ];
+            'nombre' => 'required|string|max:255',
+            'tipo_id' => ['bail', 'required', 'integer', 'min:1', 'exists:tipos,id'],
+        ];
     }
 
     /**
      * Obtiene mensajes personalizados para las validaciones.
-     *
-     * @return array
      */
     public function messages(): array
     {

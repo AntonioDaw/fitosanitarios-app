@@ -4,10 +4,11 @@ namespace Database\Factories;
 
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\UnidadProducto;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\UnidadProducto>
+ * @extends Factory<UnidadProducto>
  */
 class UnidadProductoFactory extends Factory
 {

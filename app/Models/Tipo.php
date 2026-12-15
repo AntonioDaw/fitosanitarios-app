@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tipo extends Model
 {
-
     use HasFactory;
 
     // Definir los campos que se pueden asignar masivamente
@@ -16,8 +15,9 @@ class Tipo extends Model
 
     public function getIconoUrlAttribute()
     {
-        return config('app.url') . '/icons/' . $this->icono;
+        return config('app.url').'/icons/'.$this->icono;
     }
+
     /** @return HasMany<Cultivo, $this> */
     public function cultivos(): HasMany
     {

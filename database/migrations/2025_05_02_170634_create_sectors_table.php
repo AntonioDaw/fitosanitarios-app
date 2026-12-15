@@ -17,7 +17,6 @@ return new class extends Migration
             $table->foreignId('parcela_id')->constrained()->onDelete('cascade');
             $table->timestamps();
 
-
         });
     }
 

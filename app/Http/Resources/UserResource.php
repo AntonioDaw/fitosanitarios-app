@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\User */
+/** @mixin User */
 class UserResource extends JsonResource
 {
     /**
@@ -19,6 +20,7 @@ class UserResource extends JsonResource
             'admin' => 'Administrador',
             'user' => 'Trabajador',
         ];
+
         return [
             'id' => $this->id,
             'name' => $this->name,

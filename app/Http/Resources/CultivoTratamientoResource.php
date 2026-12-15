@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Cultivo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Cultivo */
+/** @mixin Cultivo */
 class CultivoTratamientoResource extends JsonResource
 {
     /**

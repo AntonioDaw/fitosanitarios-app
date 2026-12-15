@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Producto;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class ProductoSeeder extends Seeder
@@ -35,7 +34,6 @@ class ProductoSeeder extends Seeder
             'Extracto de Algas Marinas AlgaGreen',
             'Mejorador de Sustrato Substratus',
         ];
-
 
         foreach ($nombresProductos as $nombre) {
             Producto::factory()->create([

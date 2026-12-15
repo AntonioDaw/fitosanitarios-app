@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Cultivo;
 use App\Models\Tipo;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class CultivoSeeder extends Seeder
@@ -27,6 +26,7 @@ class CultivoSeeder extends Seeder
 
         if ($tipos->isEmpty()) {
             $this->command->info('No hay tipos disponibles en la base de datos.');
+
             return;
         }
 

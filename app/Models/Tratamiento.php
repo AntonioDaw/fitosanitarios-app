@@ -2,20 +2,22 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Carbon\CarbonImmutable;
+use Database\Factories\TratamientoFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** @property-read CarbonImmutable|null $inventario_finalizado_en */
 class Tratamiento extends Model
 {
-    /** @use HasFactory<\Database\Factories\TratamientoFactory> */
+    /** @use HasFactory<TratamientoFactory> */
     use HasFactory;
+
     protected $fillable = [
         'tipo_id',
         'descripcion',
@@ -33,6 +35,7 @@ class Tratamiento extends Model
     {
         return $this->belongsToMany(Cultivo::class);
     }
+
     /** @return BelongsToMany<Producto, $this> */
     public function productos(): BelongsToMany
     {

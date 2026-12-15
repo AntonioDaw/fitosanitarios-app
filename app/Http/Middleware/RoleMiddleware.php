@@ -12,10 +12,9 @@ class RoleMiddleware
     {
         $user = Auth::guard('api')->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['error' => 'No autenticado'], 401);
         }
-
 
         if ($user->role !== 'admin') {
             return response()->json(['error' => 'No autorizado'], 403);
@@ -24,4 +23,3 @@ class RoleMiddleware
         return $next($request);
     }
 }
-

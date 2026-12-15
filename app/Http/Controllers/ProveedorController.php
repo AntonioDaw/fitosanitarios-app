@@ -11,6 +11,7 @@ use App\Traits\ApiResponser;
 class ProveedorController extends Controller
 {
     use ApiResponser;
+
     public function index(PaginationRequest $request)
     {
         $proveedoresPaginados = Proveedor::paginate($request->perPage(), page: $request->pageNumber());
@@ -23,13 +24,13 @@ class ProveedorController extends Controller
     {
         $proveedor = Proveedor::find($id);
 
-        if (!$proveedor) {
+        if (! $proveedor) {
             return $this->notFound('Proveedor no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new ProveedorResource($proveedor)
+            'data' => new ProveedorResource($proveedor),
         ], 200);
     }
 
@@ -40,7 +41,7 @@ class ProveedorController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Proveedor creado correctamente.',
-            'data' => new ProveedorResource($proveedor)
+            'data' => new ProveedorResource($proveedor),
         ], 201);
     }
 
@@ -54,7 +55,7 @@ class ProveedorController extends Controller
         if ($proveedor->isClean()) {
             return response()->json([
                 'status' => 'info',
-                'message' => 'No se realizaron cambios.'
+                'message' => 'No se realizaron cambios.',
             ], 200);
         }
 
@@ -65,15 +66,16 @@ class ProveedorController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Proveedor actualizado correctamente.',
-            'data' => new ProveedorResource($proveedor)
+            'data' => new ProveedorResource($proveedor),
         ], 200);
     }
+
     public function delete($id)
     {
         // Buscar proveedor
         $proveedor = Proveedor::find($id);
 
-        if (!$proveedor) {
+        if (! $proveedor) {
             return $this->notFound('Proveedor no encontrado');
         }
 
@@ -90,12 +92,12 @@ class ProveedorController extends Controller
     {
         $proveedor = Proveedor::find($id);
 
-        if (!$proveedor) {
+        if (! $proveedor) {
             return $this->notFound('Proveedor no encontrado.');
         }
 
         // Cambia el estado actual
-        $proveedor->estado = !$proveedor->estado;
+        $proveedor->estado = ! $proveedor->estado;
         $proveedor->save();
 
         return response()->json([
@@ -105,10 +107,8 @@ class ProveedorController extends Controller
                 : 'Proveedor desactivado correctamente.',
             'data' => [
                 'id' => $proveedor->id,
-                'estado' => $proveedor->estado
-            ]
+                'estado' => $proveedor->estado,
+            ],
         ], 200);
     }
-
-
 }

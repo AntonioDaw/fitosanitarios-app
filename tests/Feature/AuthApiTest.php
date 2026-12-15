@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 use Tests\TestCase;
+use Tymon\JWTAuth\JWTGuard;
 
 class AuthApiTest extends TestCase
 {
@@ -53,7 +54,7 @@ class AuthApiTest extends TestCase
     {
         $user = User::factory()->create();
         $guard = auth('api');
-        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
+        $this->assertInstanceOf(JWTGuard::class, $guard);
         $token = $guard->setTTL(1)->login($user);
 
         $this->resetJwtGuard();
@@ -70,7 +71,7 @@ class AuthApiTest extends TestCase
         config(['cache.default' => 'database']);
         $user = User::factory()->create();
         $guard = auth('api');
-        $this->assertInstanceOf(\Tymon\JWTAuth\JWTGuard::class, $guard);
+        $this->assertInstanceOf(JWTGuard::class, $guard);
         $token = $guard->login($user);
         $jti = $guard->payload()->get('jti');
         $headers = ['Authorization' => 'Bearer '.$token];

@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources;
 
-use Illuminate\Http\Request;
+use App\Models\UnidadProducto;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\UnidadProducto */
+/** @mixin UnidadProducto */
 class UnidadProductoResource extends JsonResource
 {
     /**
@@ -27,7 +27,7 @@ class UnidadProductoResource extends JsonResource
                 'nombre' => $this->proveedor->nombre,
             ],
             'fecha_ingreso' => $this->created_at ? $this->created_at->format('Y-m-d') : null,
-            'estado' => $this->estado
+            'estado' => $this->estado,
         ];
     }
 }

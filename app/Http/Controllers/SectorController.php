@@ -9,10 +9,10 @@ use App\Http\Resources\SectorResource;
 use App\Models\Sector;
 use App\Traits\ApiResponser;
 
-
 class SectorController extends Controller
 {
     use ApiResponser;
+
     public function index(PaginationRequest $request)
     {
         $sectoresPaginados = Sector::paraRecurso()->paginate($request->perPage(), page: $request->pageNumber());
@@ -25,13 +25,13 @@ class SectorController extends Controller
     {
         $sector = Sector::paraRecurso()->find($id);
 
-        if (!$sector) {
+        if (! $sector) {
             return $this->notFound('Sector no encontrado');
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => new SectorResource($sector)
+            'data' => new SectorResource($sector),
         ], 200); // OK
     }
 
@@ -43,7 +43,7 @@ class SectorController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Sector creado correctamente.',
-            'data' => new SectorResource($sector)
+            'data' => new SectorResource($sector),
         ], 201);
     }
 
@@ -54,16 +54,17 @@ class SectorController extends Controller
         if ($sector->isClean()) {
             return response()->json([
                 'status' => 'info',
-                'message' => 'No hay cambios que actualizar.'
+                'message' => 'No hay cambios que actualizar.',
             ], 200);
         }
 
         $sector->save();
         $sector->load('parcela')->loadExists('cultivos');
+
         return response()->json([
             'status' => 'success',
             'message' => 'Sector actualizado correctamente.',
-            'data' => new SectorResource($sector)
+            'data' => new SectorResource($sector),
         ]);
     }
 
@@ -73,7 +74,7 @@ class SectorController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Sector eliminado correctamente.'
+            'message' => 'Sector eliminado correctamente.',
         ]);
     }
 
@@ -87,7 +88,7 @@ class SectorController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Sectores con cultivos del tipo especificado obtenidos correctamente.',
-            'data' => SectorResource::collection($sectores)
+            'data' => SectorResource::collection($sectores),
         ]);
     }
 
@@ -98,8 +99,7 @@ class SectorController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Sectores sin cultivos obtenidos correctamente.',
-            'data' => SectorResource::collection($sectores)
+            'data' => SectorResource::collection($sectores),
         ]);
     }
-
 }

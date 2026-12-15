@@ -11,6 +11,7 @@ use App\Traits\ApiResponser;
 class ProductoController extends Controller
 {
     use ApiResponser;
+
     public function index(CatalogListRequest $request)
     {
         $search = $request->validated('search');
@@ -28,25 +29,27 @@ class ProductoController extends Controller
 
         return $this->paginatedResponse($productosResource, $productosPaginados);
     }
+
     public function listaProductos()
     {
-        $productos =Producto::all();
+        $productos = Producto::all();
+
         return ProductoResource::collection($productos);
     }
 
     // Ver detalle de un producto
     public function show($id)
     {
-        if (!ctype_digit((string) $id)) {
+        if (! ctype_digit((string) $id)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ID inválido'
+                'message' => 'ID inválido',
             ], 400);
         }
 
         $producto = Producto::find($id);
 
-        if (!$producto) {
+        if (! $producto) {
             return $this->notFound('Producto no encontrado');
         }
 
@@ -62,22 +65,22 @@ class ProductoController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Producto registrado',
-            'data' => new ProductoResource($producto)
+            'data' => new ProductoResource($producto),
         ], 201);
     }
 
     // Actualizar producto
     public function update(ProductoRequest $request, $id)
     {
-        if (!ctype_digit((string) $id)) {
+        if (! ctype_digit((string) $id)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ID inválido'
+                'message' => 'ID inválido',
             ], 400);
         }
         $producto = Producto::find($id);
 
-        if (!$producto) {
+        if (! $producto) {
             return $this->notFound('Producto no encontrado');
         }
 
@@ -88,30 +91,31 @@ class ProductoController extends Controller
         if ($producto->isClean()) {
             return response()->json([
                 'status' => 'info',
-                'message' => 'No se realizaron cambios.'
+                'message' => 'No se realizaron cambios.',
             ], 200);
         }
 
         $producto->save();
+
         return response()->json([
             'status' => 'success',
-            'data' => new ProductoResource($producto)
+            'data' => new ProductoResource($producto),
         ], 200);
     }
 
     // Eliminar producto
     public function destroy($id)
     {
-        if (!ctype_digit((string) $id)) {
+        if (! ctype_digit((string) $id)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ID inválido'
+                'message' => 'ID inválido',
             ], 400);
         }
 
         $producto = Producto::find($id);
 
-        if (!$producto) {
+        if (! $producto) {
             return $this->notFound('Producto no encontrado');
         }
 
@@ -119,7 +123,7 @@ class ProductoController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Producto eliminado correctamente'
+            'message' => 'Producto eliminado correctamente',
         ], 200);
     }
 }

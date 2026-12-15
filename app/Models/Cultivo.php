@@ -2,12 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-
-
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** @property-read bool|null $sectores_exists Indicador añadido por las consultas de catálogo. */
 class Cultivo extends Model
@@ -15,6 +13,7 @@ class Cultivo extends Model
     use HasFactory;
 
     protected $fillable = ['nombre', 'tipo_id'];
+
     /** @return BelongsTo<Tipo, $this> */
     public function tipo(): BelongsTo
     {

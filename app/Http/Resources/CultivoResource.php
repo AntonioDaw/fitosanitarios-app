@@ -2,9 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Cultivo;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Cultivo */
+/** @mixin Cultivo */
 class CultivoResource extends JsonResource
 {
     /**
@@ -17,12 +18,10 @@ class CultivoResource extends JsonResource
         return [
             'id' => $this->id,
             'nombre' => $this->nombre,
-            'icono_url' => asset('icons/' . $this->tipo->icono),
+            'icono_url' => asset('icons/'.$this->tipo->icono),
             'tipo' => $this->tipo->nombre,
             'tipo_id' => $this->tipo->id,
-            'esta_plantado' => $this->sectores_exists
+            'esta_plantado' => $this->sectores_exists,
         ];
     }
-
-
 }

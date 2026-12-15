@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Cultivo;
-use App\Models\Parcela;
 use App\Models\Sector;
 use Illuminate\Database\Seeder;
 
@@ -24,5 +23,6 @@ class SectorCultivoSeeder extends Seeder
 
             // Sincronizar cultivos con el sector (actualiza tabla pivote)
             $sector->cultivos()->sync($cultivosAsignados);
-        });    }
+        });
+    }
 }

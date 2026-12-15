@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
+use App\Models\Cultivo;
 use App\Models\Tipo;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Cultivo>
+ * @extends Factory<Cultivo>
  */
 class CultivoFactory extends Factory
 {
@@ -19,7 +20,7 @@ class CultivoFactory extends Factory
     {
         return [
             'nombre' => $this->faker->word(),
-            'tipo_id' =>Tipo::factory(), // Crear un tipo asociado al cultivo
+            'tipo_id' => Tipo::factory(), // Crear un tipo asociado al cultivo
         ];
     }
 }

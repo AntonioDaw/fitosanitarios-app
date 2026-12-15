@@ -2,9 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Parcela;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Parcela */
+/** @mixin Parcela */
 class ParcelaResource extends JsonResource
 {
     /**
@@ -29,6 +30,4 @@ class ParcelaResource extends JsonResource
             }),
         ];
     }
-
-
 }

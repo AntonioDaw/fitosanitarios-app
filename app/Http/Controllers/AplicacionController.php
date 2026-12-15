@@ -27,12 +27,13 @@ class AplicacionController extends Controller
     {
         $aplicacion = Aplicacion::with($this->relacionesDeVista())->find($id);
 
-        if (!$aplicacion) {
+        if (! $aplicacion) {
             return $this->notFound('Aplicación no encontrada');
         }
 
         return response()->json(new AplicacionResource($aplicacion), 200);
     }
+
     public function store(AplicacionRequest $request, RegistrarAplicacion $registrar)
     {
         $data = $request->validated();
@@ -90,4 +91,3 @@ class AplicacionController extends Controller
         ];
     }
 }
-

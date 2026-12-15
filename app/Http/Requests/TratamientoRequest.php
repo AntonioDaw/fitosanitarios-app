@@ -8,7 +8,6 @@ use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
-
 class TratamientoRequest extends ApiWriteRequest
 {
     public function authorize(): bool
@@ -65,6 +64,7 @@ class TratamientoRequest extends ApiWriteRequest
             'cultivos.*.exists' => 'Uno o más cultivos seleccionados no existen.',
         ];
     }
+
     /** Comprueba el tipo de cultivo cuando los identificadores ya están validados. */
     public function after(): array
     {

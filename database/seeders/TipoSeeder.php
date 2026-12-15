@@ -2,18 +2,15 @@
 
 namespace Database\Seeders;
 
-
 use App\Models\Tipo;
 use Illuminate\Database\Seeder;
 
 class TipoSeeder extends Seeder
     /**
      * Run the database seeds.
-     *
      */
-
 {
-    public function run():void
+    public function run(): void
     {
         $tipos = [
             ['nombre' => 'Fresas', 'icono' => 'fresa.png'],

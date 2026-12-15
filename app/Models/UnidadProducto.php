@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Database\Factories\UnidadProductoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class UnidadProducto extends Model
 {
-    /** @use HasFactory<\Database\Factories\UnidadProductoFactory> */
+    /** @use HasFactory<UnidadProductoFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -64,5 +65,4 @@ class UnidadProducto extends Model
     {
         return $this->belongsToMany(Aplicacion::class);
     }
-
 }

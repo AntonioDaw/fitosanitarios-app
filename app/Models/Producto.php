@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Enums\UnidadBaseInventario;
+use Database\Factories\ProductoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 
-/** @property-read \Illuminate\Database\Eloquent\Relations\Pivot|null $pivot Datos añadidos al cargar un tratamiento. */
+/** @property-read Pivot|null $pivot Datos añadidos al cargar un tratamiento. */
 class Producto extends Model
 {
-    /** @use HasFactory<\Database\Factories\ProductoFactory> */
+    /** @use HasFactory<ProductoFactory> */
     use HasFactory;
 
     protected $fillable = [

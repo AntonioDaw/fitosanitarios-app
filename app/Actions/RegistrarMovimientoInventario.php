@@ -33,9 +33,9 @@ class RegistrarMovimientoInventario
         $nuevaCantidad = BigDecimal::of($saldo->cantidad_disponible)->plus($cantidad);
         $nuevoValor = BigDecimal::of($saldo->valor_disponible)->plus($valor);
 
-        if ($cantidad->isZero() || (!$valor->isZero() && $cantidad->getSign() !== $valor->getSign())
+        if ($cantidad->isZero() || (! $valor->isZero() && $cantidad->getSign() !== $valor->getSign())
             || $nuevaCantidad->isNegative() || $nuevoValor->isNegative()
-            || ($nuevaCantidad->isZero() && !$nuevoValor->isZero())
+            || ($nuevaCantidad->isZero() && ! $nuevoValor->isZero())
             || $nuevaCantidad->compareTo('999999999999.999999') > 0
             || $nuevoValor->compareTo('999999999999999999.99') > 0) {
             throw new DomainException('El movimiento no es compatible con los saldos de la partida.');
@@ -50,7 +50,7 @@ class RegistrarMovimientoInventario
             'cantidad_delta' => (string) $cantidad,
             'valor_delta' => (string) $valor,
         ]);
-        if (!$movimiento->exists || !$saldo->update([
+        if (! $movimiento->exists || ! $saldo->update([
             'cantidad_disponible' => (string) $nuevaCantidad,
             'valor_disponible' => (string) $nuevoValor,
         ])) {
