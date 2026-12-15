@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Tratamiento extends Model
 {
@@ -34,5 +35,10 @@ class Tratamiento extends Model
     public function versionesInventario(): HasMany
     {
         return $this->hasMany(TratamientoVersion::class, 'tratamiento_id');
+    }
+
+    public function recetaVigente(): HasOne
+    {
+        return $this->hasOne(TratamientoVersion::class, 'tratamiento_id')->ofMany('numero', 'max');
     }
 }

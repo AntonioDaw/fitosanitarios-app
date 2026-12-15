@@ -16,7 +16,7 @@ class TratamientoController extends Controller
     use ApiResponser;
     public function index(PaginationRequest $request)
     {
-        $tratamientosPaginados = Tratamiento::with($this->relacionesDeVista())->with('tipo')->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
+        $tratamientosPaginados = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')->orderBy('id')->paginate($request->perPage(), page: $request->pageNumber());
         $tratamientosResource = TratamientoResource::collection($tratamientosPaginados);
 
         return $this->paginatedResponse($tratamientosResource, $tratamientosPaginados);
@@ -24,7 +24,7 @@ class TratamientoController extends Controller
 
     public function show($id)
     {
-        $tratamiento = Tratamiento::with($this->relacionesDeVista())->with('tipo')->find($id);
+        $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')->find($id);
 
         if (!$tratamiento) {
             return $this->notFound('Tratamiento no encontrado');
@@ -55,7 +55,7 @@ class TratamientoController extends Controller
     public function update(TratamientoRequest $request, $id)
     {
         return DB::transaction(function () use ($request, $id) {
-            $tratamiento = Tratamiento::lockForUpdate()->find($id);
+            $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->lockForUpdate()->find($id);
 
             if (!$tratamiento) {
                 return $this->notFound('Tratamiento no encontrado');
@@ -82,7 +82,7 @@ class TratamientoController extends Controller
     public function avanzarEstado($id)
     {
         return DB::transaction(function () use ($id) {
-            $tratamiento = Tratamiento::lockForUpdate()->findOrFail($id);
+            $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->lockForUpdate()->findOrFail($id);
 
             switch ($tratamiento->estado) {
                 case 0:
@@ -109,7 +109,7 @@ class TratamientoController extends Controller
     public function destroy($id)
     {
         return DB::transaction(function () use ($id) {
-            $tratamiento = Tratamiento::lockForUpdate()->find($id);
+            $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->lockForUpdate()->find($id);
 
             if (!$tratamiento) {
                 return $this->notFound('Tratamiento no encontrado');
@@ -149,7 +149,7 @@ class TratamientoController extends Controller
         $sortBy = $request->validated('sort_by', 'id');
         $sortDir = $request->validated('sort_dir', 'asc');
 
-        $query = Tratamiento::with($this->relacionesDeVista())->with('tipo')
+        $query = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')
             ->where('tipo_id', $request->validated('tipo_id'));
 
         if ($search !== null && $search !== '') {
@@ -169,7 +169,7 @@ class TratamientoController extends Controller
 
     public function tratamientosForm()
     {
-        $tratamientos = Tratamiento::with($this->relacionesDeVista())->with('tipo')
+        $tratamientos = Tratamiento::whereDoesntHave('versionesInventario')->with($this->relacionesDeVista())->with('tipo')
             ->where('estado', 1)->get();
 
         return response()->json([

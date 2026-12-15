@@ -162,11 +162,7 @@ class InventorySchemaTest extends TestCase
     {
         $lot = LoteInventario::factory()->create();
         $version = TratamientoVersion::factory()->create();
-        $application = AplicacionInventario::factory()->for($version, 'version')->create()->refresh();
         $this->assertSame('l', $lot->producto->unidad_base->value);
-        $this->assertSame($version->tratamiento_id, $application->tratamiento_id);
-        $this->assertSame(EstadoAplicacionInventario::Pendiente, $application->estado_flujo);
-        $this->assertNotNull($application->registrada_en);
 
         $line = [
             'producto_id' => $lot->producto_id, 'nombre_producto' => 'Producto de prueba',
@@ -174,6 +170,10 @@ class InventorySchemaTest extends TestCase
         ];
         $this->rejected(fn () => $version->productos()->create(array_replace($line, ['unidad_base' => 'kg'])));
         $version->productos()->create($line);
+        $application = AplicacionInventario::factory()->for($version, 'version')->create()->refresh();
+        $this->assertSame($version->tratamiento_id, $application->tratamiento_id);
+        $this->assertSame(EstadoAplicacionInventario::Pendiente, $application->estado_flujo);
+        $this->assertNotNull($application->registrada_en);
         $this->rejected(fn () => $application->productos()->create([
             'version_id' => $version->id,
             ...array_replace($line, ['dosis_por_litro' => '2.000000']),

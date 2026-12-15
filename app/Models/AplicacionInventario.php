@@ -27,6 +27,10 @@ class AplicacionInventario extends Model
         'fecha_realizacion',
         'realizada_en',
         'estado_flujo',
+        'observaciones',
+        'rechazada_por',
+        'rechazada_en',
+        'motivo_rechazo',
     ];
 
     protected function casts(): array
@@ -36,6 +40,7 @@ class AplicacionInventario extends Model
             'realizada_en' => 'immutable_datetime',
             'registrada_en' => 'immutable_datetime',
             'estado_flujo' => EstadoAplicacionInventario::class,
+            'rechazada_en' => 'immutable_datetime',
         ];
     }
 

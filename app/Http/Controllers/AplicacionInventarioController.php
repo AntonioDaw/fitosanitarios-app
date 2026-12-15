@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\RegistrarAplicacionPendiente;
+use App\Enums\EstadoAplicacionInventario;
+use App\Http\Requests\AplicacionPendienteRequest;
+use App\Http\Requests\ConsultaTratamientoAplicacionRequest;
+use App\Http\Resources\AplicacionInventarioResource;
+use App\Models\AplicacionInventario;
+use App\Models\Producto;
+use App\Traits\ApiResponser;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+class AplicacionInventarioController extends Controller
+{
+    use ApiResponser;
+
+    public function index(ConsultaTratamientoAplicacionRequest $request): JsonResponse
+    {
+        $actor = $request->user('api');
+        $query = AplicacionInventario::with(AplicacionInventarioResource::RELACIONES);
+        if ($actor->role !== 'admin') {
+            $query->where('autor_id', $actor->id);
+        }
+        foreach (['estado' => 'estado_flujo', 'tratamiento_id' => 'tratamiento_id', 'fecha_realizacion' => 'fecha_realizacion'] as $param => $campo) {
+            if (($valor = $request->validated($param)) !== null) {
+                $query->where($campo, $valor);
+            }
+        }
+        $pagina = $query->latest('fecha_realizacion')->latest('id')->paginate($request->perPage(), page: $request->pageNumber());
+
+        return $this->paginatedResponse(AplicacionInventarioResource::collection($pagina), $pagina);
+    }
+
+    public function show(AplicacionInventario $aplicacion): JsonResponse
+    {
+        Gate::authorize('view', $aplicacion);
+
+        return $this->respuesta($aplicacion);
+    }
+
+    public function store(AplicacionPendienteRequest $request, RegistrarAplicacionPendiente $registrar): JsonResponse
+    {
+        return $this->respuesta($registrar($request->validated(), $request->user('api')), 201);
+    }
+
+    public function rechazar(Request $request, AplicacionInventario $aplicacion): JsonResponse
+    {
+        Gate::authorize('reject', $aplicacion);
+        $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:4000']]);
+        $rechazada = DB::transaction(function () use ($request, $aplicacion, $datos) {
+            $registro = AplicacionInventario::lockForUpdate()->findOrFail($aplicacion->id);
+            if ($registro->estado_flujo !== EstadoAplicacionInventario::Pendiente) {
+                throw new HttpResponseException(response()->json(['message' => 'Solo se pueden rechazar aplicaciones pendientes.'], 409));
+            }
+            Producto::whereKey($registro->productos()->pluck('producto_id')->all())->orderBy('id')->lockForUpdate()->get(['id']);
+            $registro->update([
+                'estado_flujo' => EstadoAplicacionInventario::Rechazada, 'rechazada_por' => $request->user('api')->id,
+                'rechazada_en' => now('UTC'), 'motivo_rechazo' => $datos['motivo'] ?? null,
+            ]);
+
+            return $registro;
+        }, attempts: 3);
+
+        return $this->respuesta($rechazada);
+    }
+
+    private function respuesta(AplicacionInventario $aplicacion, int $codigo = 200): JsonResponse
+    {
+        return response()->json(['status' => 'success', 'data' => new AplicacionInventarioResource(
+            $aplicacion->loadMissing(AplicacionInventarioResource::RELACIONES)
+        )], $codigo);
+    }
+}

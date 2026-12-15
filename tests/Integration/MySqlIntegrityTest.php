@@ -155,6 +155,62 @@ class MySqlIntegrityTest extends TestCase
     }
 
     /** Retiene una fila hasta observar en InnoDB que todos los procesos están esperando su bloqueo. */
+    public function test_concurrent_publications_do_not_overwrite_the_same_expected_recipe(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $version = \App\Models\TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $product = Producto::factory()->create(['estado' => true, 'unidad_base' => 'l']);
+        $version->productos()->create([
+            'producto_id' => $product->id, 'nombre_producto' => $product->nombre,
+            'unidad_base' => 'l', 'dosis_por_litro' => '1.000000',
+        ]);
+        $uri = "/api/v2/tratamientos/{$version->tratamiento_id}/receta";
+        $requests = array_map(fn (string $dosis) => ['PUT', $uri, [
+            'version_esperada' => $version->id,
+            'productos' => [['producto_id' => $product->id, 'dosis_por_litro' => $dosis]],
+        ]], ['2', '3']);
+        $results = $this->runConcurrently($admin, 'tratamientos', $version->tratamiento_id, $requests);
+        $estados = array_column($results, 'status');
+        sort($estados);
+
+        $this->assertSame([201, 409], $estados);
+        $this->assertSame(2, $version->tratamiento->versionesInventario()->count());
+        $this->assertSame('1.000000', $version->productos()->sole()->dosis_por_litro);
+    }
+
+    public function test_registration_waits_for_publication_but_keeps_the_recipe_for_its_effective_instant(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $version = \App\Models\TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $tratamiento = $version->tratamiento;
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
+        $version->productos()->create([
+            'producto_id' => $producto->id, 'nombre_producto' => $producto->nombre, 'unidad_base' => 'l', 'dosis_por_litro' => '1.000000',
+        ]);
+        $cultivo = Cultivo::factory()->create(['tipo_id' => $tratamiento->tipo_id]);
+        $tratamiento->cultivos()->attach($cultivo);
+        $parcela = Parcela::factory()->create();
+        $sector = $parcela->sectors()->create(['numero_sector' => 1]);
+        $sector->cultivos()->attach($cultivo);
+        $realizada = now('Europe/Madrid')->subHour();
+        $results = $this->runConcurrently($admin, 'tratamientos', $tratamiento->id, [
+            ['PUT', "/api/v2/tratamientos/{$tratamiento->id}/receta", [
+                'version_esperada' => $version->id, 'productos' => [['producto_id' => $producto->id, 'dosis_por_litro' => '2']],
+            ]],
+            ['POST', '/api/v2/aplicaciones', [
+                'tratamiento_id' => $tratamiento->id, 'fecha_realizacion' => $realizada->toDateString(),
+                'realizada_en' => $realizada->format('Y-m-d\TH:i:sP'),
+                'parcelas' => [['parcela_id' => $parcela->id, 'cobertura' => 'completa',
+                    'sectores_ids' => [$sector->id], 'litros_agua' => '1000']],
+            ]],
+        ]);
+
+        $this->assertSame([201, 201], array_column($results, 'status'));
+        $this->assertSame($version->id, $results[1]['body']['data']['version_id']);
+        $this->assertSame('1.000000', $results[1]['body']['data']['productos'][0]['cantidad_total']);
+        $this->assertSame(0, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
+    }
+
     private function runConcurrently(User $actor, string $table, int $id, array $requests): array
     {
         $token = auth('api')->login($actor);

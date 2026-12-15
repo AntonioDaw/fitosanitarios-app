@@ -49,17 +49,31 @@ class InventarioController extends Controller
         $hoy = $this->hoy();
         $fisico = 'COALESCE(s.stock_fisico, 0)';
         $utilizable = 'COALESCE(s.stock_actual_utilizable, 0)';
+        $pendiente = 'COALESCE(d.consumo_pendiente, 0)';
+        $proyectado = "($utilizable - $pendiente)";
+        if (DB::getDriverName() === 'sqlite') {
+            // La afinidad NUMERIC puede producir residuos binarios al sumar en SQLite.
+            $utilizable = "ROUND($utilizable, 6)";
+            $proyectado = "ROUND($proyectado, 6)";
+        }
+        $estado = "CASE WHEN $proyectado < 0 THEN 'deficit_proyectado'
+            WHEN p.stock_minimo IS NULL THEN 'sin_minimo'
+            WHEN $utilizable < p.stock_minimo THEN 'bajo_minimo_actual'
+            WHEN $proyectado < p.stock_minimo THEN 'bajo_minimo_proyectado' ELSE 'ok' END";
+        $demanda = DB::table('aplicacion_inventario_consumos as c')
+            ->join('aplicaciones_inventario as a', 'a.id', '=', 'c.aplicacion_id')
+            ->where('a.estado_flujo', 'pendiente')
+            ->when($request->validated('producto_id'), fn (Builder $q, $id) => $q->where('c.producto_id', $id))
+            ->groupBy('c.producto_id')->selectRaw('c.producto_id, SUM(c.cantidad) AS consumo_pendiente');
         $query = DB::table('productos as p')
             ->leftJoinSub($this->saldos('producto_id', $hoy, $request->validated('producto_id')), 's', 's.grupo_id', '=', 'p.id')
+            ->leftJoinSub($demanda, 'd', 'd.producto_id', '=', 'p.id')
             ->whereNotNull('p.unidad_base')
             ->select('p.id', 'p.nombre', 'p.unidad_base', 'p.stock_minimo')
-            ->selectRaw("$fisico AS stock_fisico, $utilizable AS stock_actual_utilizable");
-        $estado = $request->validated('estado');
-        if ($estado === 'sin_minimo') {
-            $query->whereNull('p.stock_minimo');
-        } elseif ($estado !== null) {
-            $op = $estado === 'ok' ? '>=' : '<';
-            $query->whereRaw("$utilizable $op p.stock_minimo");
+            ->selectRaw("$fisico AS stock_fisico, $utilizable AS stock_actual_utilizable,
+                $pendiente AS consumo_pendiente, $proyectado AS stock_tras_aprobacion, ($estado) AS estado_inventario");
+        if (($filtro = $request->validated('estado')) !== null) {
+            $query->whereRaw("($estado) = ?", [$filtro]);
         }
         $this->filtros($query, $request, ['producto_id' => 'p.id'], ['p.nombre']);
 
@@ -68,7 +82,8 @@ class InventarioController extends Controller
             $bajo = $minimo !== null && BigDecimal::of($row['stock_actual_utilizable'])->compareTo((string) $minimo) < 0;
             $row['stock_minimo'] = $minimo === null ? null : $this->decimal($minimo, 6);
             $row['bajo_minimo_actual'] = $bajo;
-            $row['estado_inventario'] = $bajo ? 'bajo_minimo_actual' : ($minimo === null ? 'sin_minimo' : 'ok');
+            $row['bajo_minimo_proyectado'] = $minimo !== null && BigDecimal::of((string) $row['stock_tras_aprobacion'])->compareTo((string) $minimo) < 0;
+            $row = $this->decimales($row, ['consumo_pendiente' => 6, 'stock_tras_aprobacion' => 6]);
 
             return $row;
         });

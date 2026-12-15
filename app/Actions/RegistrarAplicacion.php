@@ -17,7 +17,7 @@ class RegistrarAplicacion
     public function __invoke(array $data): ?Aplicacion
     {
         return DB::transaction(function () use ($data) {
-            $tratamiento = Tratamiento::sharedLock()->findOrFail($data['tratamiento_id']);
+            $tratamiento = Tratamiento::whereDoesntHave('versionesInventario')->sharedLock()->findOrFail($data['tratamiento_id']);
             $productos = $tratamiento->productos()->sharedLock()->get();
             $tratamiento->setRelation('productos', $productos);
             $productoIds = array_map('intval', $productos->modelKeys());

@@ -98,11 +98,11 @@ class InventoryReceptionTest extends TestCase
     {
         $this->seed(InventarioDemoSeeder::class);
         $this->actingAs(User::factory()->create(['role' => 'admin']), 'api');
-        $row = $this->getJson(self::API.'?search=líquido&estado=bajo_minimo_actual&per_page=1')
+        $row = $this->getJson(self::API.'?search=líquido&estado=deficit_proyectado&per_page=1')
             ->assertOk()->assertJsonPath('pagination.total', 1)
             ->assertJsonPath('data.0.stock_fisico', '9.000000')->assertJsonPath('data.0.stock_actual_utilizable', '7.000000')
             ->assertJsonPath('data.0.valoraciones.0.valor_fisico', '70.00')->assertJsonPath('data.0.valoraciones.0.valor_utilizable', '56.00')
-            ->assertJsonMissingPath('data.0.consumo_pendiente')->assertJsonMissingPath('data.0.stock_tras_aprobacion')->json('data.0');
+            ->assertJsonPath('data.0.consumo_pendiente', '7.500000')->assertJsonPath('data.0.stock_tras_aprobacion', '-0.500000')->json('data.0');
         $this->getJson(self::API.'?sort_by=precio')->assertUnprocessable();
         $this->actingAs(User::factory()->create(['role' => 'user']), 'api');
         DB::enableQueryLog();

@@ -10,7 +10,7 @@ class ConsultaInventarioRequest extends PaginationRequest
     public function rules(): array
     {
         $columns = match ($this->route()->getName()) {
-            'inventario.productos' => ['id', 'nombre', 'stock_fisico', 'stock_actual_utilizable'],
+            'inventario.productos' => ['id', 'nombre', 'stock_fisico', 'stock_actual_utilizable', 'consumo_pendiente', 'stock_tras_aprobacion'],
             'inventario.lotes' => ['id', 'numero_lote', 'caducidad', 'stock_fisico', 'stock_actual_utilizable'],
             'inventario.partidas' => ['id', 'fecha_fifo', 'cantidad_disponible'],
             'inventario.adquisiciones' => ['id', 'fecha_adquisicion', 'cantidad', 'precio_total'],
@@ -24,7 +24,7 @@ class ConsultaInventarioRequest extends PaginationRequest
         ] + match ($this->route()->getName()) {
             'inventario.productos' => [
                 'producto_id' => ['sometimes', 'integer', 'min:1'],
-                'estado' => ['sometimes', 'in:bajo_minimo_actual,ok,sin_minimo'],
+                'estado' => ['sometimes', 'in:deficit_proyectado,bajo_minimo_actual,bajo_minimo_proyectado,ok,sin_minimo'],
             ],
             'inventario.lotes' => ['caducado' => ['sometimes', 'boolean']],
             'inventario.partidas' => [],

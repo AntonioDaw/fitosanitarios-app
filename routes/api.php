@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AplicacionController;
+use App\Http\Controllers\AplicacionInventarioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CultivoController;
 use App\Http\Controllers\InventarioController;
@@ -10,12 +11,27 @@ use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\SectorController;
 use App\Http\Controllers\TipoController;
 use App\Http\Controllers\TratamientoController;
+use App\Http\Controllers\TratamientoInventarioController;
 use App\Http\Controllers\UnidadProductoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
+Route::prefix('v2')->middleware('auth:api')->name('inventario.')->group(function () {
+    Route::get('tratamientos', [TratamientoInventarioController::class, 'index'])->name('tratamientos');
+    Route::get('tratamientos/{id}', [TratamientoInventarioController::class, 'show'])->whereNumber('id');
+    Route::get('tratamientos/{id}/versiones', [TratamientoInventarioController::class, 'versiones'])->whereNumber('id')->name('versiones');
+    Route::get('aplicaciones', [AplicacionInventarioController::class, 'index'])->name('aplicaciones');
+    Route::get('aplicaciones/{aplicacion}', [AplicacionInventarioController::class, 'show'])->whereNumber('aplicacion');
+    Route::post('aplicaciones', [AplicacionInventarioController::class, 'store']);
+    Route::post('aplicaciones/{aplicacion}/rechazar', [AplicacionInventarioController::class, 'rechazar'])->whereNumber('aplicacion');
+    Route::middleware(RoleMiddleware::class)->group(function () {
+        Route::post('tratamientos', [TratamientoInventarioController::class, 'store']);
+        Route::patch('tratamientos/{id}', [TratamientoInventarioController::class, 'update'])->whereNumber('id');
+        Route::put('tratamientos/{id}/receta', [TratamientoInventarioController::class, 'receta'])->whereNumber('id');
+    });
+});
 Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->group(function () {
     Route::get('/', [InventarioController::class, 'productos'])->name('productos');
     Route::get('productos/{producto}/lotes', [InventarioController::class, 'lotes'])->whereNumber('producto')->name('lotes');
