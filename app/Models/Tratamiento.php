@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tratamiento extends Model
 {
@@ -28,5 +29,10 @@ class Tratamiento extends Model
     public function tipo()
     {
         return $this->belongsTo(Tipo::class, 'tipo_id');
+    }
+
+    public function versionesInventario(): HasMany
+    {
+        return $this->hasMany(TratamientoVersion::class, 'tratamiento_id');
     }
 }

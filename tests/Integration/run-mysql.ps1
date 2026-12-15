@@ -1,10 +1,14 @@
 param(
     [string] $BackendImage = 'fitosanitarios-v2-dev-backend',
     [string] $MySqlImage = 'mysql:8.0.46',
-    [switch] $Benchmark
+    [switch] $Benchmark,
+    [switch] $Inventory
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Benchmark -and $Inventory) {
+    throw 'Seleccione una sola suite.'
+}
 $dockerOptions = @('--context', 'desktop-linux')
 $backendRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $testId = [Guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -68,11 +72,17 @@ try {
         '-e', 'CACHE_STORE=array', '-e', 'SESSION_DRIVER=array', '-e', 'BCRYPT_ROUNDS=4'
     )
     $runArgs = @('run', '--pull=never', '--rm', '--network', $testNetwork) + $mounts + $testEnvironment + @($BackendImage)
-    Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
-    if ($Benchmark) {
+    if ($Inventory) {
+        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Feature/InventorySchemaTest.php
+        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=5 --force --no-interaction
+        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction --seed --seeder=InventarioDemoSeeder
+    }
+    elseif ($Benchmark) {
+        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
         Invoke-TestDocker @runArgs php tests/Integration/benchmark-mysql.php
     }
     else {
+        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
         Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
     }
 }

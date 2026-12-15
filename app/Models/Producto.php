@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\UnidadBaseInventario;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Producto extends Model
 {
@@ -17,9 +19,17 @@ class Producto extends Model
         'uso',
         'precio',
         'estado',
+        'unidad_base',
+        'stock_minimo',
     ];
+
+    // Los contratos legados que serializan el modelo completo conservan su forma.
+    protected $hidden = ['unidad_base', 'stock_minimo'];
+
     protected $casts = [
         'estado' => 'boolean',
+        'unidad_base' => UnidadBaseInventario::class,
+        'stock_minimo' => 'decimal:6',
     ];
 
     protected $attributes = [
@@ -36,5 +46,10 @@ class Producto extends Model
         return $this->belongsToMany(Tratamiento::class)
             ->withPivot('cantidad_por_100_litros')
             ->withTimestamps();
+    }
+
+    public function lotesInventario(): HasMany
+    {
+        return $this->hasMany(LoteInventario::class, 'producto_id');
     }
 }
