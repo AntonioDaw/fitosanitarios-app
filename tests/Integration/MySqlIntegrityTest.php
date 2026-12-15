@@ -12,6 +12,7 @@ use App\Models\TratamientoVersion;
 use App\Models\UnidadProducto;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use LogicException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -343,7 +344,7 @@ class MySqlIntegrityTest extends TestCase
         $fecha = now('Europe/Madrid')->toDateString();
         $proveedor = $this->provider('INVENTARIO-'.$producto->id);
         foreach ($recepciones as $indice => [$cantidad, $valor]) {
-            $this->postJson('/api/v2/inventario/adquisiciones', [
+            $this->recibirInventario([
                 'producto_id' => $producto->id, 'proveedor_id' => $proveedor->id, 'numero_lote' => "TEST-$indice",
                 'cantidad' => $cantidad, 'precio_total' => $valor, 'fecha_adquisicion' => $fecha,
             ])->assertCreated();
@@ -360,24 +361,90 @@ class MySqlIntegrityTest extends TestCase
         return [$admin, $producto->id, $aplicaciones];
     }
 
-    private function runConcurrently(User $actor, string $table, int $id, array $requests): array
+    public function test_two_retries_with_the_same_key_share_one_inventory_receipt(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
+        $datos = [
+            'producto_id' => $producto->id, 'proveedor_id' => $this->provider('IDEMP-477')->id,
+            'numero_lote' => 'IDEMP', 'cantidad' => '3', 'precio_total' => '5', 'fecha_adquisicion' => now('Europe/Madrid')->toDateString(),
+        ];
+        $clave = (string) Str::uuid();
+        $peticion = ['POST', '/api/v2/inventario/adquisiciones', $datos, $clave];
+        $respuestas = $this->runConcurrently($admin, 'productos', $producto->id, [$peticion, $peticion], 'idempotencia_recepciones');
+        $this->assertEstados([201, 201], $respuestas);
+        $this->assertSame($respuestas[0]['body'], $respuestas[1]['body']);
+        $this->assertSame(1, DB::table('idempotencia_recepciones')->where('actor_id', $admin->id)->count());
+        $this->assertSame(1, DB::table('partidas_inventario')->where('producto_id', $producto->id)->count());
+        $this->assertSame(1, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
+    }
+
+    public function test_concurrent_expiry_corrections_allow_only_one_version(): void
+    {
+        [$admin, $producto] = $this->inventarioAplicaciones([['2', '4']], []);
+        $lote = DB::table('lotes_inventario')->where('producto_id', $producto)->value('id');
+        $uri = "/api/v2/inventario/lotes/$lote/caducidad";
+        $respuestas = $this->runConcurrently($admin, 'productos', $producto, [
+            ['PATCH', $uri, ['caduca_el' => '2025-01-01', 'caducidad_version' => 0, 'motivo' => 'Primera']],
+            ['PATCH', $uri, ['caduca_el' => '2025-02-01', 'caducidad_version' => 0, 'motivo' => 'Segunda']],
+        ]);
+        $this->assertEstados([200, 409], $respuestas);
+        $this->assertSame(1, DB::table('rectificaciones_caducidad')->where('lote_id', $lote)->count());
+        $this->assertSame(1, DB::table('movimientos_inventario')->where('producto_id', $producto)->count());
+    }
+
+    public function test_unit_changes_and_receipts_serialize_on_the_product(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'presentacion' => null, 'estado' => true]);
+        $respuestas = $this->runConcurrently($admin, 'productos', $producto->id, [
+            ['PATCH', "/api/v2/inventario/productos/{$producto->id}/unidad-base", ['unidad_base' => 'kg']],
+            ['POST', '/api/v2/inventario/adquisiciones', [
+                'producto_id' => $producto->id, 'proveedor_id' => $this->provider('UNIT-477')->id,
+                'numero_lote' => 'UNIT', 'cantidad' => '2', 'precio_total' => '3', 'fecha_adquisicion' => now('Europe/Madrid')->toDateString(),
+            ]],
+        ]);
+        $this->assertSame(201, $respuestas[1]['status']);
+        $this->assertContains($respuestas[0]['status'], [200, 409]);
+        $this->assertSame($respuestas[0]['status'] === 200 ? 'kg' : 'l', $producto->refresh()->unidad_base?->value);
+        $this->actingAs($admin, 'api')->patchJson("/api/v2/inventario/productos/{$producto->id}/unidad-base", [
+            'unidad_base' => $producto->unidad_base?->value === 'l' ? 'kg' : 'l',
+        ])->assertConflict()->assertJsonPath('code', 'UNIDAD_BASE_EN_USO');
+    }
+
+    public function test_two_administrators_cannot_deactivate_each_other_concurrently(): void
+    {
+        User::where('role', 'admin')->update(['activo' => false]);
+        [$primero, $segundo] = User::factory()->count(2)->create(['role' => 'admin']);
+        $datos = fn (User $cuenta) => ['name' => $cuenta->name, 'email' => $cuenta->email, 'role' => 'admin', 'activo' => false];
+        $respuestas = $this->runConcurrently($primero, 'users', $primero->id, [
+            ['PUT', "/api/usuarios/{$segundo->id}", $datos($segundo), null, $primero],
+            ['PUT', "/api/usuarios/{$primero->id}", $datos($primero), null, $segundo],
+        ]);
+        $this->assertEstados([200, 403], $respuestas);
+        $this->assertSame(1, User::where('role', 'admin')->where('activo', true)->count());
+    }
+
+    private function runConcurrently(User $actor, string $table, int $id, array $requests, ?string $otraTabla = null): array
     {
         $guard = auth('api');
         $this->assertInstanceOf(JWTGuard::class, $guard);
         // Los procesos validan JWT reales con su propio reloj. La emisión queda fuera del borde de arranque.
         $emitido = now('UTC')->subSeconds(3)->timestamp;
         $guard->claims(['iat' => $emitido, 'nbf' => $emitido]);
-        $token = $guard->login($actor);
+        $tokens = array_map(fn ($peticion) => $guard->login($peticion[4] ?? $actor), $requests);
         $processes = [];
 
         try {
-            DB::transaction(function () use ($token, $table, $id, $requests, &$processes): void {
+            DB::transaction(function () use ($tokens, $table, $id, $requests, $otraTabla, &$processes): void {
                 DB::table($table)->where('id', $id)->lockForUpdate()->first();
-                foreach ($requests as [$method, $uri, $data]) {
+                foreach ($requests as $indice => $peticion) {
+                    [$method, $uri, $data] = $peticion;
                     $process = new Process([
                         PHP_BINARY, __DIR__.'/mysql-request-worker.php', $method, $uri,
                         json_encode($data, JSON_THROW_ON_ERROR),
-                    ], env: ['INTEGRITY_TEST_JWT' => $token], timeout: 20);
+                    ], env: ['INTEGRITY_TEST_JWT' => $tokens[$indice],
+                        'INTEGRITY_TEST_IDEMPOTENCY' => $peticion[3] ?? (string) Str::uuid()], timeout: 20);
                     $processes[] = $process;
                     $process->start();
                 }
@@ -389,8 +456,8 @@ class MySqlIntegrityTest extends TestCase
                          FROM performance_schema.data_lock_waits AS waits
                          JOIN performance_schema.data_locks AS locks
                            ON waits.REQUESTING_ENGINE_LOCK_ID = locks.ENGINE_LOCK_ID AND waits.ENGINE = locks.ENGINE
-                         WHERE locks.OBJECT_SCHEMA = DATABASE() AND locks.OBJECT_NAME = ? AND locks.LOCK_TYPE = ?',
-                        [$table, 'RECORD']
+                         WHERE locks.OBJECT_SCHEMA = DATABASE() AND locks.OBJECT_NAME IN (?, ?) AND locks.LOCK_TYPE = ?',
+                        [$table, $otraTabla ?? $table, 'RECORD']
                     );
                     if ((int) $waiters->waiting === count($requests)) {
                         return;

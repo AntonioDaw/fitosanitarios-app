@@ -252,7 +252,7 @@ class InventoryMaintenanceTest extends TestCase
         ]);
         $hoy = now('Europe/Madrid');
 
-        return $this->postJson(self::API.'/adquisiciones', [
+        return $this->recibirInventario([
             'producto_id' => $producto->id, 'proveedor_id' => $proveedor->id, 'numero_lote' => $lote, 'cantidad' => $cantidad,
             'precio_total' => $valor, 'fecha_adquisicion' => $hoy->copy()->subDays(2)->toDateString(),
             'caducidad' => match (true) {

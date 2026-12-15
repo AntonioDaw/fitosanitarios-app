@@ -218,7 +218,7 @@ class InventoryApplicationsTest extends TestCase
         ]);
         $producto = $input['productos'][0]['producto_id'];
         $fecha = now('Europe/Madrid')->toDateString();
-        $this->postJson(self::API.'/inventario/adquisiciones', [
+        $this->recibirInventario([
             'producto_id' => $producto, 'proveedor_id' => $proveedor->id, 'numero_lote' => 'FRACCIONES',
             'cantidad' => '0.300000', 'precio_total' => '1.00', 'fecha_adquisicion' => $fecha,
         ])->assertCreated();
@@ -430,7 +430,7 @@ class InventoryApplicationsTest extends TestCase
             'telefono' => '000000000', 'email' => 'proveedor@example.test', 'contacto' => 'Prueba',
         ]);
 
-        return $this->postJson(self::API.'/inventario/adquisiciones', [
+        return $this->recibirInventario([
             'producto_id' => $producto, 'proveedor_id' => $proveedor->id, 'numero_lote' => $lote,
             'cantidad' => $cantidad, 'precio_total' => $precio,
             'fecha_adquisicion' => now('Europe/Madrid')->subDays(2)->toDateString(), 'caducidad' => $caducidad,

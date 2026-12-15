@@ -3,11 +3,13 @@
 use App\Http\Controllers\AplicacionController;
 use App\Http\Controllers\AplicacionInventarioController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CaducidadLoteController;
 use App\Http\Controllers\CultivoController;
 use App\Http\Controllers\IncidenciaInventarioController;
 use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\ParcelaController;
 use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\ProductoInventarioController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\SectorController;
 use App\Http\Controllers\TipoController;
@@ -15,11 +17,12 @@ use App\Http\Controllers\TratamientoController;
 use App\Http\Controllers\TratamientoInventarioController;
 use App\Http\Controllers\UnidadProductoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Middleware\CuentaActiva;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
-Route::prefix('v2')->middleware('auth:api')->name('inventario.')->group(function () {
+Route::prefix('v2')->middleware(['auth:api', CuentaActiva::class])->name('inventario.')->group(function () {
     Route::get('tratamientos', [TratamientoInventarioController::class, 'index'])->name('tratamientos');
     Route::get('tratamientos/{id}', [TratamientoInventarioController::class, 'show'])->whereNumber('id');
     Route::get('tratamientos/{id}/versiones', [TratamientoInventarioController::class, 'versiones'])->whereNumber('id')->name('versiones');
@@ -39,10 +42,14 @@ Route::prefix('v2')->middleware('auth:api')->name('inventario.')->group(function
         Route::post('tratamientos/{id}/finalizar', [TratamientoInventarioController::class, 'finalizar'])->whereNumber('id');
     });
 });
-Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->group(function () {
+Route::prefix('v2/inventario')->middleware(['auth:api', CuentaActiva::class])->name('inventario.')->group(function () {
     Route::get('/', [InventarioController::class, 'productos'])->name('productos');
     Route::get('productos/{producto}/lotes', [InventarioController::class, 'lotes'])->whereNumber('producto')->name('lotes');
     Route::middleware(RoleMiddleware::class)->group(function () {
+        Route::post('productos', [ProductoInventarioController::class, 'store']);
+        Route::patch('productos/{producto}/unidad-base', [ProductoInventarioController::class, 'unidad'])->whereNumber('producto');
+        Route::get('lotes/{lote}/rectificaciones-caducidad', [CaducidadLoteController::class, 'index'])->whereNumber('lote');
+        Route::patch('lotes/{lote}/caducidad', [CaducidadLoteController::class, 'update'])->whereNumber('lote');
         Route::get('lotes/{lote}/partidas', [InventarioController::class, 'partidas'])->whereNumber('lote')->name('partidas');
         Route::get('adquisiciones', [InventarioController::class, 'adquisiciones'])->name('adquisiciones');
         Route::post('adquisiciones', [InventarioController::class, 'store']);
@@ -58,9 +65,9 @@ Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->gro
         Route::patch('notificaciones/{id}/leida', [IncidenciaInventarioController::class, 'leer'])->whereUuid('id');
     });
 });
-Route::middleware('auth:api')->group(function () {
+Route::middleware(['auth:api', CuentaActiva::class])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(CuentaActiva::class);
     Route::get('/tipos/{id}', [TipoController::class, 'show'])->whereNumber('id');
     Route::get('/tipos', [TipoController::class, 'index']);
     Route::middleware(RoleMiddleware::class)->group(function () {

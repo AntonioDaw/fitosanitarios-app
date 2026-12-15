@@ -75,8 +75,8 @@ try {
     )
     $runArgs = @('run', '--pull=never', '--rm', '--network', $testNetwork) + $mounts + $testEnvironment + @($BackendImage)
     if ($Inventory) {
-        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest' tests/Feature
-        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=9 --force --no-interaction
+        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest' tests/Feature
+        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=10 --force --no-interaction
         Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction --seed --seeder=InventarioDemoSeeder
     }
     elseif ($Benchmark) {

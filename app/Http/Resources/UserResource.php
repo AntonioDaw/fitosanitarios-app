@@ -26,6 +26,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'role' => $rolesMap[$this->role] ?? $this->role,
             'email' => $this->email,
+            'activo' => $this->when($request->user('api')?->role === 'admin', fn () => $this->activo),
         ];
     }
 }

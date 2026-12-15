@@ -23,6 +23,7 @@ class UsuarioRequest extends ApiWriteRequest
             'email' => ['required', 'email', 'max:255', $email],
             'password' => [$this->isMethod('POST') ? 'required' : 'nullable', 'string', 'min:6'],
             'role' => ['required', Rule::in(['admin', 'user'])],
+            'activo' => ['sometimes', 'boolean'],
         ];
     }
 }

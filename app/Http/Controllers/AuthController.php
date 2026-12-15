@@ -11,7 +11,7 @@ class AuthController extends Controller
 {
     public function login(LoginRequest $request): JsonResponse
     {
-        $credentials = $request->validated();
+        $credentials = $request->validated() + ['activo' => true];
 
         $guard = $this->jwt();
         if (! $token = $guard->attempt($credentials)) {

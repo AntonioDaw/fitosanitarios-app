@@ -13,6 +13,8 @@ class User extends Authenticatable implements JWTSubject
 {
     use HasApiTokens,HasFactory, Notifiable;
 
+    protected $attributes = ['activo' => true];
+
     /**
      * The attributes that are mass assignable.
      *

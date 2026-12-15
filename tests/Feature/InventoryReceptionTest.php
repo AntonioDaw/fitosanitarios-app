@@ -14,6 +14,7 @@ use Database\Seeders\InventarioDemoSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use LogicException;
 use RuntimeException;
 use Tests\TestCase;
@@ -41,9 +42,9 @@ class InventoryReceptionTest extends TestCase
         $this->actingAs($admin, 'api');
         $data = $this->payload();
         $data['caducidad'] = now('Europe/Madrid')->addMonth()->toDateString();
-        $first = $this->postJson(self::API.'/adquisiciones', $data)->assertCreated()
+        $first = $this->recibirInventario($data)->assertCreated()
             ->assertJsonPath('data.coste_unitario', '3.333333')->json('data');
-        $second = $this->postJson(self::API.'/adquisiciones', array_replace($data, ['cantidad' => '1.000001', 'precio_total' => '2.30', 'caducidad' => null]))
+        $second = $this->recibirInventario(array_replace($data, ['cantidad' => '1.000001', 'precio_total' => '2.30', 'caducidad' => null]))
             ->assertCreated()->assertJsonPath('data.coste_unitario', '2.299998')
             ->assertJsonPath('data.lote_id', $first['lote_id'])->json('data');
 
@@ -72,10 +73,9 @@ class InventoryReceptionTest extends TestCase
     public function test_input_and_permissions_reject_invalid_acquisitions_and_conflicting_expiry(): void
     {
         $data = $this->payload();
-        $uri = self::API.'/adquisiciones';
-        $this->postJson($uri, $data)->assertUnauthorized();
+        $this->recibirInventario($data)->assertUnauthorized();
         $this->actingAs(User::factory()->create(['role' => 'user']), 'api');
-        $this->postJson($uri, $data)->assertForbidden();
+        $this->recibirInventario($data)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'admin']), 'api');
 
         foreach ([
@@ -83,12 +83,12 @@ class InventoryReceptionTest extends TestCase
             'fecha_adquisicion' => '2099-01-01', 'caducidad' => '2025-02-31', 'moneda' => 'USD',
             'proveedor_id' => 999999, 'producto_id' => Producto::factory()->create(['unidad_base' => null])->id,
         ] as $field => $value) {
-            $this->postJson($uri, array_replace($data, [$field => $value]))
+            $this->recibirInventario(array_replace($data, [$field => $value]))
                 ->assertUnprocessable()->assertJsonValidationErrors($field);
         }
         $this->assertDatabaseCount('operaciones_inventario', 0);
-        $this->postJson($uri, $data)->assertCreated();
-        $this->postJson($uri, $data + ['caducidad' => '2030-01-01'])->assertConflict()
+        $this->recibirInventario($data)->assertCreated();
+        $this->recibirInventario($data + ['caducidad' => '2030-01-01'])->assertConflict()
             ->assertExactJson(['message' => 'La caducidad indicada difiere de la registrada para este lote.', 'code' => 'CADUCIDAD_LOTE_INCOMPATIBLE']);
         $this->assertNull(LoteInventario::sole()->caduca_el);
         $this->assertDatabaseCount('adquisiciones', 1);
@@ -124,12 +124,22 @@ class InventoryReceptionTest extends TestCase
     public function test_receipt_rolls_back_an_error_updating_stock_after_inserting_history(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']), 'api');
-        PartidaInventario::updating(fn () => throw new RuntimeException('Fallo de prueba al guardar el saldo.'));
-        $this->postJson(self::API.'/adquisiciones', $this->payload())->assertServerError()
+        $primerIntento = true;
+        PartidaInventario::updating(function () use (&$primerIntento): void {
+            if ($primerIntento) {
+                $primerIntento = false;
+                throw new RuntimeException('Fallo de prueba al guardar el saldo.');
+            }
+        });
+        $clave = (string) Str::uuid();
+        $datos = $this->payload();
+        $this->recibirInventario($datos, $clave)->assertServerError()
             ->assertExactJson(['message' => 'Error interno del servidor']);
-        foreach (['lotes_inventario', 'adquisiciones', 'partidas_inventario', 'operaciones_inventario', 'movimientos_inventario'] as $table) {
+        foreach (['lotes_inventario', 'adquisiciones', 'partidas_inventario', 'operaciones_inventario', 'movimientos_inventario', 'idempotencia_recepciones'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
+        $this->recibirInventario($datos, $clave)->assertCreated()->assertHeader('Idempotency-Replayed', 'false');
+        $this->assertDatabaseCount('movimientos_inventario', 1);
     }
 
     public function test_common_action_rejects_negative_stock_before_writing(): void

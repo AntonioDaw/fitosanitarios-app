@@ -24,7 +24,7 @@ class ResolverAplicacionInventarioRequest extends ApiWriteRequest
         return [
             'modo' => ['required', 'in:fifo,manual'],
             'propuesta_id' => ['sometimes', 'required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
-            'asignaciones' => ['required_if:modo,manual', 'prohibited_unless:modo,manual', 'array', 'list', 'min:1'],
+            'asignaciones' => ['required_if:modo,manual', 'prohibited_unless:modo,manual', 'array', 'list', 'min:1', 'max:2000'],
             'asignaciones.*' => ['array:consumo_id,lote_id,cantidad'],
             'asignaciones.*.consumo_id' => $id,
             'asignaciones.*.lote_id' => $id,

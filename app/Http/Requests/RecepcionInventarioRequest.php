@@ -7,9 +7,15 @@ use Illuminate\Validation\Rule;
 
 class RecepcionInventarioRequest extends ApiWriteRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['clave_idempotencia' => $this->header('Idempotency-Key')]);
+    }
+
     public function rules(): array
     {
         return [
+            'clave_idempotencia' => ['required', 'uuid'],
             'producto_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:productos,id'],
             'proveedor_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:proveedors,id'],
             'numero_lote' => ['required', 'string', 'max:100'],

@@ -4,8 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ActualizarIncidenciasInventario;
 use App\Actions\AjustarInventario;
-use App\Actions\RegistrarMovimientoInventario;
-use App\Actions\RegistrarRecepcionInventario;
+use App\Actions\RecepcionIdempotente;
 use App\Enums\TipoOperacionInventario;
 use App\Http\Requests\AjusteInventarioRequest;
 use App\Http\Requests\ConsultaInventarioRequest;
@@ -61,25 +60,13 @@ class InventarioController extends Controller
         return response()->json(['status' => 'success', 'data' => ['producto_id' => $registro->id, 'stock_minimo' => $registro->stock_minimo]]);
     }
 
-    public function store(RecepcionInventarioRequest $request, RegistrarRecepcionInventario $recepcion, RegistrarMovimientoInventario $movimiento): JsonResponse
+    public function store(RecepcionInventarioRequest $request, RecepcionIdempotente $recepcion): JsonResponse
     {
-        $resultado = $recepcion($request->validated(), $request->user('api'), $movimiento);
-        $entrada = $resultado['adquisicion'];
+        $resultado = $recepcion($request->user('api'), $request->validated('clave_idempotencia'),
+            $request->safe()->except('clave_idempotencia'));
 
-        return response()->json(['status' => 'success', 'message' => 'Adquisición registrada.', 'data' => [
-            'id' => $entrada->id,
-            'operacion_id' => $entrada->operacion_id,
-            'lote_id' => $entrada->lote_id,
-            'proveedor_id' => $entrada->proveedor_id,
-            'partida_id' => $resultado['partida_id'],
-            'movimiento_id' => $resultado['movimiento_id'],
-            'cantidad' => $entrada->cantidad,
-            'precio_total' => $entrada->precio_total,
-            'coste_unitario' => Adquisicion::costeUnitario($entrada->precio_total, $entrada->cantidad),
-            'moneda' => $entrada->moneda,
-            'fecha_adquisicion' => $entrada->fecha_adquisicion->toDateString(),
-            'observaciones' => $entrada->observaciones,
-        ]], 201);
+        return response()->json(['status' => 'success', 'message' => 'Adquisición registrada.', 'data' => $resultado['datos']], 201)
+            ->header('Idempotency-Replayed', $resultado['repetida'] ? 'true' : 'false');
     }
 
     public function productos(ConsultaInventarioRequest $request): JsonResponse
@@ -235,6 +222,7 @@ class InventarioController extends Controller
         $economia = $request->user('api')->role === 'admin';
         $valores = collect();
         $versiones = collect();
+        $caducidades = collect();
         if ($economia && $page->isNotEmpty()) {
             $valores = DB::table('partidas_inventario as pt')
                 ->join('lotes_inventario as lt', 'lt.id', '=', 'pt.lote_id')
@@ -247,9 +235,11 @@ class InventarioController extends Controller
                 $versiones = DB::table('movimientos_inventario as m')->join('partidas_inventario as pt', 'pt.id', '=', 'm.partida_id')
                     ->whereIn('pt.lote_id', $page->pluck('id'))->groupBy('pt.lote_id')
                     ->selectRaw('pt.lote_id, MAX(m.id) AS version')->pluck('version', 'lote_id');
+                $caducidades = DB::table('rectificaciones_caducidad')->whereIn('lote_id', $page->pluck('id'))
+                    ->groupBy('lote_id')->selectRaw('lote_id, MAX(id) AS version')->pluck('version', 'lote_id');
             }
         }
-        $page->through(function ($item) use ($transform, $economia, $valores, $grupo, $versiones): array {
+        $page->through(function ($item) use ($transform, $economia, $valores, $grupo, $versiones, $caducidades): array {
             $row = $transform($this->decimales((array) $item, ['stock_fisico' => 6, 'stock_actual_utilizable' => 6]));
             if ($economia) {
                 $row['valoraciones'] = $valores->get($row['id'], collect())->map(fn ($valor) => [
@@ -258,6 +248,7 @@ class InventarioController extends Controller
                 ])->all();
                 if ($grupo === 'lote_id') {
                     $row['saldo_version'] = (int) $versiones->get($row['id'], 0);
+                    $row['caducidad_version'] = (int) $caducidades->get($row['id'], 0);
                 }
             }
 

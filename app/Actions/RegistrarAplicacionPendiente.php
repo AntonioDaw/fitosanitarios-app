@@ -30,6 +30,9 @@ class RegistrarAplicacionPendiente
             if ($receta->isEmpty()) {
                 throw ValidationException::withMessages(['version_id' => 'La versión no tiene una receta completa.']);
             }
+            if ($receta->count() * count($datos['parcelas']) > 1000) {
+                throw ValidationException::withMessages(['parcelas' => 'Una aplicación admite hasta 1.000 combinaciones de parcela y producto.']);
+            }
             $productos = $receta->pluck('producto_id')->all();
             Producto::whereKey($productos)->orderBy('id')->lockForUpdate()->get(['id']);
             $this->validarTerritorio($tratamiento, $datos['parcelas']);

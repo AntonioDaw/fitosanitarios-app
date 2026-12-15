@@ -16,7 +16,7 @@ class RecetaInventarioRequest extends ApiWriteRequest
 
         $receta = [
             'motivo' => ['nullable', 'string', 'max:4000'],
-            'productos' => ['required', 'array', 'list', 'min:1'],
+            'productos' => ['required', 'array', 'list', 'min:1', 'max:50'],
             'productos.*' => ['array:producto_id,dosis_por_litro,unidad_dosis'],
             'productos.*.producto_id' => [...$id, 'distinct', 'exists:productos,id'],
             'productos.*.dosis_por_litro' => [
@@ -28,7 +28,7 @@ class RecetaInventarioRequest extends ApiWriteRequest
         return $receta + ($this->isMethod('POST') ? [
             'tipo_id' => [...$id, 'exists:tipos,id'],
             'descripcion' => ['required', 'string', 'max:4000'],
-            'cultivos' => ['required', 'array', 'list', 'min:1'],
+            'cultivos' => ['required', 'array', 'list', 'min:1', 'max:100'],
             'cultivos.*' => [...$id, 'distinct', 'exists:cultivos,id'],
         ] : ['version_esperada' => $id]);
     }

@@ -21,6 +21,7 @@ class ProductoResource extends JsonResource
             'nombre' => $this->nombre,
             'sustancia_activa' => $this->sustancia_activa,
             'presentacion' => $this->presentacion,
+            'unidad_base' => $this->unidad_base?->value,
             'uso' => $this->uso,
             'precio' => $request->user('api')?->role === 'admin' ? $this->precio : null,
             'estado' => $this->estado,

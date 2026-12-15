@@ -13,7 +13,7 @@ class AdquisicionLoteRequest extends FormRequest
         return [
             'producto_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:productos,id'],
             'proveedor_id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'exists:proveedors,id'],
-            'cantidad' => ['bail', 'required', 'integer', new IntegerInput, 'min:1'],
+            'cantidad' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'max:250'],
         ];
     }
 }

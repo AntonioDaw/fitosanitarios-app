@@ -12,6 +12,7 @@ $request = Request::create($uri, $method, server: [
     'CONTENT_TYPE' => 'application/json',
     'HTTP_ACCEPT' => 'application/json',
     'HTTP_AUTHORIZATION' => 'Bearer '.getenv('INTEGRITY_TEST_JWT'),
+    'HTTP_IDEMPOTENCY_KEY' => getenv('INTEGRITY_TEST_IDEMPOTENCY'),
 ], content: $body);
 $response = $kernel->handle($request);
 $kernel->terminate($request, $response);

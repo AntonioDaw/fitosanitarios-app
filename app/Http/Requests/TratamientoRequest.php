@@ -25,12 +25,12 @@ class TratamientoRequest extends ApiWriteRequest
                     $fail('La descripción supera el límite de 65535 bytes.');
                 }
             }],
-            'productos' => ['required', 'array', 'list', 'min:1'],
+            'productos' => ['required', 'array', 'list', 'min:1', 'max:50'],
             'productos.*' => ['array'],
             'productos.*.id' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:productos,id'],
             'productos.*.cantidad_por_100_litros' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
 
-            'cultivos' => ['required', 'array', 'list', 'min:1'],
+            'cultivos' => ['required', 'array', 'list', 'min:1', 'max:100'],
             'cultivos.*' => ['bail', 'required', 'integer', new IntegerInput, 'min:1', 'distinct', 'exists:cultivos,id'],
         ];
 
