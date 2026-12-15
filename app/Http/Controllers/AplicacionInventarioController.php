@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegistrarAplicacionPendiente;
+use App\Actions\ResolverAplicacionInventario;
 use App\Enums\EstadoAplicacionInventario;
 use App\Http\Requests\AplicacionPendienteRequest;
 use App\Http\Requests\ConsultaTratamientoAplicacionRequest;
+use App\Http\Requests\ResolverAplicacionInventarioRequest;
 use App\Http\Resources\AplicacionInventarioResource;
 use App\Models\AplicacionInventario;
 use App\Models\Producto;
@@ -37,11 +39,11 @@ class AplicacionInventarioController extends Controller
         return $this->paginatedResponse(AplicacionInventarioResource::collection($pagina), $pagina);
     }
 
-    public function show(AplicacionInventario $aplicacion): JsonResponse
+    public function show(Request $request, AplicacionInventario $aplicacion): JsonResponse
     {
         Gate::authorize('view', $aplicacion);
 
-        return $this->respuesta($aplicacion);
+        return $this->respuesta($aplicacion, economia: $request->user('api')->role === 'admin');
     }
 
     public function store(AplicacionPendienteRequest $request, RegistrarAplicacionPendiente $registrar): JsonResponse
@@ -51,7 +53,7 @@ class AplicacionInventarioController extends Controller
 
     public function rechazar(Request $request, AplicacionInventario $aplicacion): JsonResponse
     {
-        Gate::authorize('reject', $aplicacion);
+        Gate::authorize('resolve', $aplicacion);
         $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:4000']]);
         $rechazada = DB::transaction(function () use ($request, $aplicacion, $datos) {
             $registro = AplicacionInventario::lockForUpdate()->findOrFail($aplicacion->id);
@@ -70,10 +72,32 @@ class AplicacionInventarioController extends Controller
         return $this->respuesta($rechazada);
     }
 
-    private function respuesta(AplicacionInventario $aplicacion, int $codigo = 200): JsonResponse
+    public function propuesta(AplicacionInventario $aplicacion, ResolverAplicacionInventario $resolver): JsonResponse
     {
+        Gate::authorize('resolve', $aplicacion);
+
+        return response()->json(['status' => 'success', 'data' => $resolver->propuesta($aplicacion)]);
+    }
+
+    public function aprobar(ResolverAplicacionInventarioRequest $request, AplicacionInventario $aplicacion, ResolverAplicacionInventario $resolver): JsonResponse
+    {
+        return $this->respuesta($resolver->aprobar($aplicacion, $request->user('api'), $request->validated()), economia: true);
+    }
+
+    public function anular(ResolverAplicacionInventarioRequest $request, AplicacionInventario $aplicacion, ResolverAplicacionInventario $resolver): JsonResponse
+    {
+        return $this->respuesta($resolver->anular($aplicacion, $request->user('api'), $request->validated()), economia: true);
+    }
+
+    private function respuesta(AplicacionInventario $aplicacion, int $codigo = 200, bool $economia = false): JsonResponse
+    {
+        $aplicacion->loadMissing(AplicacionInventarioResource::RELACIONES);
+        if ($economia) {
+            $aplicacion->loadMissing('operaciones.movimientos.partida:id,lote_id,adquisicion_id,moneda');
+        }
+
         return response()->json(['status' => 'success', 'data' => new AplicacionInventarioResource(
-            $aplicacion->loadMissing(AplicacionInventarioResource::RELACIONES)
+            $aplicacion
         )], $codigo);
     }
 }

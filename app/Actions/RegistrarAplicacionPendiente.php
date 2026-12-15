@@ -22,9 +22,7 @@ class RegistrarAplicacionPendiente
     {
         return DB::transaction(function () use ($datos, $autor) {
             $tratamiento = Tratamiento::whereHas('versionesInventario')->sharedLock()->findOrFail($datos['tratamiento_id']);
-            if ((int) $tratamiento->estado !== 1) {
-                throw ValidationException::withMessages(['tratamiento_id' => 'El tratamiento debe estar activo.']);
-            }
+            $this->validarFin($tratamiento, $datos);
             $version = $this->version($tratamiento, $datos);
             $receta = $version->productos()->orderBy('producto_id')->get();
             if ($receta->isEmpty()) {
@@ -115,22 +113,48 @@ class RegistrarAplicacionPendiente
         throw ValidationException::withMessages(['version_id' => 'La receta no es válida para el día de realización.']);
     }
 
+    private function validarFin(Tratamiento $tratamiento, array $datos): void
+    {
+        if ((int) $tratamiento->estado === 1) {
+            return;
+        }
+        $fin = $tratamiento->inventario_finalizado_en;
+        if ((int) $tratamiento->estado !== 2 || $fin === null) {
+            throw ValidationException::withMessages(['tratamiento_id' => 'No se puede acreditar el periodo de vigencia del tratamiento.']);
+        }
+        if (isset($datos['realizada_en'])) {
+            $valido = CarbonImmutable::parse($datos['realizada_en'])->lt($fin);
+        } else {
+            $valido = $datos['fecha_realizacion'] < $fin->setTimezone('Europe/Madrid')->toDateString();
+        }
+        if (!$valido) {
+            throw ValidationException::withMessages(['realizada_en' => 'Indica un instante de realización anterior al fin de vigencia del tratamiento.']);
+        }
+    }
+
     private function validarTerritorio(Tratamiento $tratamiento, array $parcelas): void
     {
         $cultivos = $tratamiento->cultivos()->pluck('cultivos.id');
         $sectoresPorParcela = Sector::whereIn('parcela_id', array_column($parcelas, 'parcela_id'))
-            ->withExists(['cultivos as compatible' => fn ($q) => $q->whereIn('cultivos.id', $cultivos)])
+            ->select('id', 'parcela_id')
+            ->withExists(['cultivos as cultivo_compatible' => fn ($query) => $query->whereIn('cultivos.id', $cultivos)])
             ->orderBy('id')->sharedLock()->get()->groupBy('parcela_id');
 
         foreach ($parcelas as $indice => $parcela) {
             $sectores = $sectoresPorParcela->get((int) $parcela['parcela_id'], collect());
             $elegidos = array_map('intval', $parcela['sectores_ids']);
-            $compatibles = $sectores->where('compatible', true)->pluck('id')->all();
+            $sectorIds = $sectores->pluck('id')->all();
+            $compatibles = $sectores->where('cultivo_compatible', true)->pluck('id')->all();
             $completa = $parcela['cobertura'] === 'completa';
-            if (array_diff($elegidos, $compatibles) !== [] || ($completa && count($elegidos) !== $sectores->count())
+            if (array_diff($elegidos, $sectorIds) !== [] || ($completa && count($elegidos) !== $sectores->count())
                 || (!$completa && count($elegidos) === $sectores->count())) {
                 throw ValidationException::withMessages([
-                    "parcelas.$indice.sectores_ids" => 'Los sectores deben pertenecer a la parcela y a los cultivos del tratamiento y corresponder a la cobertura indicada.',
+                    "parcelas.$indice.sectores_ids" => 'Los sectores deben pertenecer a la parcela y corresponder a la cobertura indicada.',
+                ]);
+            }
+            if (array_diff($elegidos, $compatibles) !== []) {
+                throw ValidationException::withMessages([
+                    "parcelas.$indice.sectores_ids" => 'Cada sector debe tener actualmente un cultivo compatible con el tratamiento.',
                 ]);
             }
         }

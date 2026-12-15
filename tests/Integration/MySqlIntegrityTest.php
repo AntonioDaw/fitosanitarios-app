@@ -211,9 +211,131 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame(0, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
     }
 
+    public function test_same_application_has_one_approval_and_one_compensating_annulment_under_contention(): void
+    {
+        [$admin, $producto, [$id]] = $this->inventarioAplicaciones([['0.5', '2'], ['1', '7']], ['1000']);
+        $uri = "/api/v2/aplicaciones/$id";
+        $aprobar = ['POST', "$uri/aprobar", ['modo' => 'fifo']];
+        $this->assertEstados([200, 409], $this->runConcurrently($admin, 'aplicaciones_inventario', $id, [$aprobar, $aprobar]));
+        $this->assertSame(2, DB::table('movimientos_inventario')->where('aplicacion_id', $id)->count());
+        $this->assertSame('0.500000', DB::table('partidas_inventario')->where('producto_id', $producto)->orderByDesc('id')->value('cantidad_disponible'));
+
+        $anular = ['POST', "$uri/anular", ['modalidad' => 'con_reintegro', 'motivo' => 'Duplicada']];
+        $this->assertEstados([200, 409], $this->runConcurrently($admin, 'aplicaciones_inventario', $id, [$anular, $anular]));
+        $this->assertSame(2, DB::table('movimientos_inventario')->where('aplicacion_id', $id)->whereNotNull('movimiento_revertido_id')->count());
+        $this->assertSame('1.000000', DB::table('partidas_inventario')->where('producto_id', $producto)->orderByDesc('id')->value('cantidad_disponible'));
+    }
+
+    public function test_two_applications_compete_across_multiple_parts_without_partial_consumption(): void
+    {
+        [$admin, $producto, [$primera, $segunda]] = $this->inventarioAplicaciones(
+            [['0.6', '2'], ['0.6', '5'], ['0.3', '3']], ['1000', '1000'],
+        );
+        $this->assertEstados([200, 409], $this->runConcurrently($admin, 'productos', $producto, [
+            ['POST', "/api/v2/aplicaciones/$primera/aprobar", ['modo' => 'fifo']],
+            ['POST', "/api/v2/aplicaciones/$segunda/aprobar", ['modo' => 'fifo']],
+        ]));
+        $this->assertSame(1, DB::table('operaciones_inventario')->whereIn('aplicacion_id', [$primera, $segunda])->count());
+        $this->assertSame(2, DB::table('movimientos_inventario')->whereIn('aplicacion_id', [$primera, $segunda])->count());
+        $this->assertSame('0.500000', DB::table('partidas_inventario')->where('producto_id', $producto)->sum('cantidad_disponible'));
+        $this->assertSame(0, DB::table('partidas_inventario')->where('producto_id', $producto)->where('cantidad_disponible', '<', 0)->count());
+        $this->assertSame(['aprobada', 'pendiente'], DB::table('aplicaciones_inventario')
+            ->whereIn('id', [$primera, $segunda])->pluck('estado_flujo')->sort()->values()->all());
+    }
+
+    public function test_two_applications_can_both_approve_with_current_balances_across_multiple_parts(): void
+    {
+        [$admin, $producto, [$primera, $segunda]] = $this->inventarioAplicaciones(
+            [['0.5', '2'], ['1', '7'], ['1', '8']], ['1000', '1000'],
+        );
+        $this->assertEstados([200, 200], $this->runConcurrently($admin, 'productos', $producto, [
+            ['POST', "/api/v2/aplicaciones/$primera/aprobar", ['modo' => 'fifo']],
+            ['POST', "/api/v2/aplicaciones/$segunda/aprobar", ['modo' => 'fifo']],
+        ]));
+        $this->assertSame(2, DB::table('operaciones_inventario')->whereIn('aplicacion_id', [$primera, $segunda])->count());
+        $this->assertSame(4, DB::table('movimientos_inventario')->whereIn('aplicacion_id', [$primera, $segunda])->count());
+        $this->assertSame('0.500000', DB::table('partidas_inventario')->where('producto_id', $producto)->sum('cantidad_disponible'));
+        $this->assertSame('4.00', DB::table('partidas_inventario')->where('producto_id', $producto)->sum('valor_disponible'));
+    }
+
+    public function test_approval_and_rejection_serialize_on_the_application(): void
+    {
+        [$admin, $producto, [$id]] = $this->inventarioAplicaciones([['1', '5']], ['1000']);
+        $uri = "/api/v2/aplicaciones/$id";
+        $this->assertEstados([200, 409], $this->runConcurrently($admin, 'aplicaciones_inventario', $id, [
+            ['POST', "$uri/aprobar", ['modo' => 'fifo']], ['POST', "$uri/rechazar", ['motivo' => 'Prueba']],
+        ]));
+        $aprobada = DB::table('aplicaciones_inventario')->where('id', $id)->value('estado_flujo') === 'aprobada';
+        $this->assertSame($aprobada ? 1 : 0, DB::table('movimientos_inventario')->where('aplicacion_id', $id)->count());
+        $this->assertSame($aprobada ? '0.000000' : '1.000000', DB::table('partidas_inventario')->where('producto_id', $producto)->value('cantidad_disponible'));
+    }
+
+    public function test_mysql_rolls_back_movements_and_the_first_balance_if_the_second_balance_update_fails(): void
+    {
+        [$admin, $producto, [$id]] = $this->inventarioAplicaciones([['0.5', '2'], ['0.5', '7']], ['1000']);
+        $segunda = (int) DB::table('partidas_inventario')->where('producto_id', $producto)->max('id');
+        DB::unprepared("CREATE TRIGGER test_fallo_saldo BEFORE UPDATE ON partidas_inventario FOR EACH ROW
+            BEGIN IF NEW.id = $segunda THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Fallo inducido'; END IF; END");
+        try {
+            $this->actingAs($admin, 'api')->postJson("/api/v2/aplicaciones/$id/aprobar", ['modo' => 'fifo'])
+                ->assertServerError()->assertJsonMissingPath('exception');
+        } finally {
+            DB::unprepared('DROP TRIGGER test_fallo_saldo');
+        }
+        $this->assertDatabaseHas('aplicaciones_inventario', ['id' => $id, 'estado_flujo' => 'pendiente']);
+        $this->assertSame(0, DB::table('movimientos_inventario')->where('aplicacion_id', $id)->count());
+        $this->assertSame(0, DB::table('operaciones_inventario')->where('aplicacion_id', $id)->count());
+        $this->assertSame('1.000000', DB::table('partidas_inventario')->where('producto_id', $producto)->sum('cantidad_disponible'));
+        $this->assertSame('9.00', DB::table('partidas_inventario')->where('producto_id', $producto)->sum('valor_disponible'));
+    }
+
+    private function assertEstados(array $esperados, array $respuestas): void
+    {
+        $estados = array_column($respuestas, 'status');
+        sort($estados);
+        $this->assertSame($esperados, $estados, json_encode($respuestas, JSON_THROW_ON_ERROR));
+    }
+
+    private function inventarioAplicaciones(array $recepciones, array $litros): array
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin, 'api');
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
+        $cultivo = Cultivo::factory()->create();
+        $parcela = Parcela::factory()->create();
+        $sector = $parcela->sectors()->create(['numero_sector' => 1]);
+        $sector->cultivos()->attach($cultivo);
+        $version = $this->postJson('/api/v2/tratamientos', [
+            'tipo_id' => $cultivo->tipo_id, 'descripcion' => 'Prueba de aprobaciones', 'cultivos' => [$cultivo->id],
+            'productos' => [['producto_id' => $producto->id, 'dosis_por_litro' => '1']],
+        ])->assertCreated()->json('data');
+        $fecha = now('Europe/Madrid')->toDateString();
+        $proveedor = $this->provider('INVENTARIO-'.$producto->id);
+        foreach ($recepciones as $indice => [$cantidad, $valor]) {
+            $this->postJson('/api/v2/inventario/adquisiciones', [
+                'producto_id' => $producto->id, 'proveedor_id' => $proveedor->id, 'numero_lote' => "TEST-$indice",
+                'cantidad' => $cantidad, 'precio_total' => $valor, 'fecha_adquisicion' => $fecha,
+            ])->assertCreated();
+        }
+        $aplicaciones = [];
+        foreach ($litros as $agua) {
+            $aplicaciones[] = $this->postJson('/api/v2/aplicaciones', [
+                'tratamiento_id' => $version['id'], 'fecha_realizacion' => $fecha, 'version_id' => $version['receta']['id'],
+                'parcelas' => [['parcela_id' => $parcela->id, 'cobertura' => 'completa',
+                    'sectores_ids' => [$sector->id], 'litros_agua' => $agua]],
+            ])->assertCreated()->json('data.id');
+        }
+
+        return [$admin, $producto->id, $aplicaciones];
+    }
+
     private function runConcurrently(User $actor, string $table, int $id, array $requests): array
     {
-        $token = auth('api')->login($actor);
+        $guard = auth('api');
+        // Los procesos validan JWT reales con su propio reloj. La emisión queda fuera del borde de arranque.
+        $emitido = now('UTC')->subSeconds(3)->timestamp;
+        $guard->claims(['iat' => $emitido, 'nbf' => $emitido]);
+        $token = $guard->login($actor);
         $processes = [];
 
         try {

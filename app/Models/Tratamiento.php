@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +18,12 @@ class Tratamiento extends Model
         'descripcion',
         'estado',
     ];
+
+    protected function inventarioFinalizadoEn(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => $value === null ? null : CarbonImmutable::parse($value, 'UTC'));
+    }
+
     public function cultivos()
     {
         return $this->belongsToMany(Cultivo::class);

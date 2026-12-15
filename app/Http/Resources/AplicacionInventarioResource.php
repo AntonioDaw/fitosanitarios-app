@@ -8,7 +8,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class AplicacionInventarioResource extends JsonResource
 {
-    public const RELACIONES = ['parcelas.sectores', 'parcelas.consumos', 'productos', 'operaciones:id,aplicacion_id,tipo,ocurrida_en'];
+    public const RELACIONES = ['parcelas.sectores', 'parcelas.consumos', 'productos',
+        'operaciones:id,aplicacion_id,tipo,ocurrida_en,actor_id,modalidad,motivo'];
 
     public function toArray(Request $request): array
     {
@@ -26,12 +27,15 @@ class AplicacionInventarioResource extends JsonResource
             ];
         })->values();
 
-        return [
+        $aprobacion = $this->operaciones->first(fn ($op) => $op->tipo->value === 'aprobacion');
+        $anulacion = $this->operaciones->first(fn ($op) => $op->tipo->value === 'anulacion');
+        $datos = [
             'id' => $this->id, 'tratamiento_id' => $this->tratamiento_id, 'version_id' => $this->version_id,
             'autor_id' => $this->autor_id, 'fecha_realizacion' => $this->fecha_realizacion->toDateString(),
             'realizada_en' => $this->realizada_en?->toISOString(), 'registrada_en' => $this->registrada_en->toISOString(),
-            'aprobada_en' => $this->operaciones->first(fn ($op) => $op->tipo->value === 'aprobacion')?->ocurrida_en->toISOString(),
-            'anulada_en' => $this->operaciones->first(fn ($op) => $op->tipo->value === 'anulacion')?->ocurrida_en->toISOString(),
+            'aprobada_en' => $aprobacion?->ocurrida_en->toISOString(), 'aprobada_por' => $aprobacion?->actor_id,
+            'anulada_en' => $anulacion?->ocurrida_en->toISOString(), 'anulada_por' => $anulacion?->actor_id,
+            'modalidad_anulacion' => $anulacion?->modalidad?->value, 'motivo_anulacion' => $anulacion?->motivo,
             'rechazada_en' => $this->rechazada_en?->toISOString(), 'rechazada_por' => $this->rechazada_por,
             'motivo_rechazo' => $this->motivo_rechazo, 'observaciones' => $this->observaciones,
             'estado' => $this->estado_flujo->value, 'litros_totales' => (string) $agua, 'parcelas' => $parcelas,
@@ -40,6 +44,49 @@ class AplicacionInventarioResource extends JsonResource
                 'unidad_base' => $linea->unidad_base->value, 'dosis_por_litro' => $linea->dosis_por_litro,
                 'cantidad_total' => (string) ($totales[$linea->producto_id] ?? BigDecimal::zero())->toScale(6),
             ])->values(),
+        ];
+        if ($request->user('api')->role === 'admin' && $aprobacion?->relationLoaded('movimientos')) {
+            $datos += $this->economia($aprobacion->movimientos);
+        }
+
+        return $datos;
+    }
+
+    /** Los importes se reconstruyen exclusivamente a partir de las salidas inmutables de aprobación. */
+    private function economia(\Illuminate\Support\Collection $movimientos): array
+    {
+        $parcelaPorConsumo = [];
+        foreach ($this->parcelas as $parcela) {
+            foreach ($parcela->consumos as $consumo) {
+                $parcelaPorConsumo[$consumo->id] = $parcela->parcela_id;
+            }
+        }
+        $totales = $productos = $porParcela = [];
+        $asignaciones = $movimientos->sortBy('id')->map(function ($salida) use ($parcelaPorConsumo, &$totales, &$productos, &$porParcela): array {
+            $partida = $salida->partida;
+            $parcela = $parcelaPorConsumo[$salida->consumo_id];
+            $moneda = $partida->moneda;
+            $coste = BigDecimal::of($salida->valor_delta)->negated();
+            $totales[$moneda] = ($totales[$moneda] ?? BigDecimal::zero())->plus($coste);
+            $productos[$salida->producto_id][$moneda] = ($productos[$salida->producto_id][$moneda] ?? BigDecimal::zero())->plus($coste);
+            $porParcela[$parcela][$moneda] = ($porParcela[$parcela][$moneda] ?? BigDecimal::zero())->plus($coste);
+
+            return [
+                'movimiento_id' => $salida->id, 'consumo_id' => $salida->consumo_id, 'producto_id' => $salida->producto_id,
+                'parcela_id' => $parcela, 'partida_id' => $partida->id, 'lote_id' => $partida->lote_id,
+                'adquisicion_id' => $partida->adquisicion_id, 'cantidad' => (string) BigDecimal::of($salida->cantidad_delta)->negated(),
+                'moneda' => $moneda, 'coste' => (string) $coste,
+            ];
+        })->values();
+        $importes = fn (array $valores) => collect($valores)
+            ->map(fn (BigDecimal $valor, string $moneda) => ['moneda' => $moneda, 'coste' => (string) $valor])->values();
+        $agrupar = fn (array $grupos, string $campo) => collect($grupos)
+            ->map(fn (array $valores, int $id) => [$campo => $id, 'importes' => $importes($valores)])->values();
+
+        return [
+            'asignaciones' => $asignaciones,
+            'costes' => ['total' => $importes($totales), 'por_producto' => $agrupar($productos, 'producto_id'),
+                'por_parcela' => $agrupar($porParcela, 'parcela_id')],
         ];
     }
 }

@@ -24,6 +24,7 @@ class TratamientoVersion extends Model
         'numero',
         'vigente_desde',
         'creada_en',
+        'motivo',
     ];
 
     protected function casts(): array

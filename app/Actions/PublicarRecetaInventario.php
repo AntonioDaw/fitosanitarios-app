@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 class PublicarRecetaInventario
 {
     /** Se invoca dentro de la transacción que posee el bloqueo del tratamiento. */
-    public function __invoke(Tratamiento $tratamiento, User $actor, array $entradas, ?int $versionEsperada = null): TratamientoVersion
+    public function __invoke(Tratamiento $tratamiento, User $actor, array $entradas, ?int $versionEsperada = null, ?string $motivo = null): TratamientoVersion
     {
         $actual = $tratamiento->versionesInventario()->latest('numero')->first();
         if ($actual?->id !== $versionEsperada) {
@@ -52,7 +52,7 @@ class PublicarRecetaInventario
         }
         $version = $tratamiento->versionesInventario()->create([
             'actor_id' => $actor->id, 'numero' => ($actual?->numero ?? 0) + 1,
-            'vigente_desde' => $vigencia, 'creada_en' => $vigencia,
+            'vigente_desde' => $vigencia, 'creada_en' => $vigencia, 'motivo' => $motivo,
         ]);
         $version->productos()->createMany(array_values($lineas));
 

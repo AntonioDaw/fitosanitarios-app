@@ -16,6 +16,7 @@ class RecetaInventarioResource extends JsonResource
             'vigente_desde' => $this->vigente_desde->toISOString(),
             'creada_en' => $this->creada_en->toISOString(),
             'actor_id' => $this->actor_id,
+            'motivo' => $this->motivo,
             'productos' => $this->productos->map(fn ($linea) => [
                 'producto_id' => $linea->producto_id, 'nombre' => $linea->nombre_producto,
                 'unidad_base' => $linea->unidad_base->value,

@@ -15,6 +15,7 @@ class RecetaInventarioRequest extends ApiWriteRequest
         }
 
         $receta = [
+            'motivo' => ['nullable', 'string', 'max:4000'],
             'productos' => ['required', 'array', 'list', 'min:1'],
             'productos.*' => ['array:producto_id,dosis_por_litro,unidad_dosis'],
             'productos.*.producto_id' => [...$id, 'distinct', 'exists:productos,id'],

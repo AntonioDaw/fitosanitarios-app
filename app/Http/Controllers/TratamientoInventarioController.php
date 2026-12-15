@@ -65,7 +65,7 @@ class TratamientoInventarioController extends Controller
                 'tipo_id' => $datos['tipo_id'], 'descripcion' => $datos['descripcion'], 'estado' => 1,
             ]);
             $tratamiento->cultivos()->attach($cultivos->modelKeys());
-            $publicar($tratamiento, $request->user('api'), $datos['productos']);
+            $publicar($tratamiento, $request->user('api'), $datos['productos'], motivo: $datos['motivo'] ?? null);
 
             return $tratamiento->load(['recetaVigente.productos', 'cultivos:id,nombre']);
         }, attempts: 3);
@@ -77,12 +77,12 @@ class TratamientoInventarioController extends Controller
     {
         $version = DB::transaction(function () use ($request, $id, $publicar) {
             $tratamiento = Tratamiento::whereHas('versionesInventario')->lockForUpdate()->findOrFail($id);
-            if ((int) $tratamiento->estado === 2) {
+            if ((int) $tratamiento->estado !== 1) {
                 throw new HttpResponseException(response()->json(['message' => 'El tratamiento está terminado.'], 409));
             }
 
             return $publicar($tratamiento, $request->user('api'), $request->validated('productos'),
-                (int) $request->validated('version_esperada'));
+                (int) $request->validated('version_esperada'), $request->validated('motivo'));
         }, attempts: 3);
 
         return response()->json(['status' => 'success', 'data' => new RecetaInventarioResource($version->loadMissing('productos'))],
@@ -109,11 +109,28 @@ class TratamientoInventarioController extends Controller
         return response()->json(['status' => 'success', 'data' => $this->datos($tratamiento, $request)]);
     }
 
+    public function finalizar(Request $request, int $id): JsonResponse
+    {
+        $tratamiento = DB::transaction(function () use ($id) {
+            $tratamiento = Tratamiento::whereHas('versionesInventario')->lockForUpdate()->findOrFail($id);
+            $fin = now('UTC');
+            if ((int) $tratamiento->estado !== 1 || $fin->lte($tratamiento->recetaVigente->vigente_desde)) {
+                throw new HttpResponseException(response()->json(['message' => 'El tratamiento no se puede finalizar en este momento.'], 409));
+            }
+            $tratamiento->forceFill(['estado' => 2, 'inventario_finalizado_en' => $fin->format('Y-m-d H:i:s.u')])->saveOrFail();
+
+            return $tratamiento->load(['recetaVigente.productos', 'cultivos:id,nombre']);
+        }, attempts: 3);
+
+        return response()->json(['status' => 'success', 'data' => $this->datos($tratamiento, $request)]);
+    }
+
     private function datos(Tratamiento $tratamiento, Request $request): array
     {
         return [
             'id' => $tratamiento->id, 'tipo_id' => $tratamiento->tipo_id, 'descripcion' => $tratamiento->descripcion,
-            'estado' => $tratamiento->estado, 'cultivos' => $tratamiento->cultivos->map->only(['id', 'nombre']),
+            'estado' => $tratamiento->estado, 'finalizado_en' => $tratamiento->inventario_finalizado_en?->toISOString(),
+            'cultivos' => $tratamiento->cultivos->map->only(['id', 'nombre']),
             'receta' => (new RecetaInventarioResource($tratamiento->recetaVigente))->resolve($request),
         ];
     }

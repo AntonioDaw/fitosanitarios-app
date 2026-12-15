@@ -12,7 +12,7 @@ class AplicacionInventarioPolicy
         return $actor->role === 'admin' || (int) $aplicacion->autor_id === (int) $actor->id;
     }
 
-    public function reject(User $actor, AplicacionInventario $aplicacion): bool
+    public function resolve(User $actor, AplicacionInventario $aplicacion): bool
     {
         return $actor->role === 'admin';
     }

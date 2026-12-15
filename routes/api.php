@@ -26,10 +26,16 @@ Route::prefix('v2')->middleware('auth:api')->name('inventario.')->group(function
     Route::get('aplicaciones/{aplicacion}', [AplicacionInventarioController::class, 'show'])->whereNumber('aplicacion');
     Route::post('aplicaciones', [AplicacionInventarioController::class, 'store']);
     Route::post('aplicaciones/{aplicacion}/rechazar', [AplicacionInventarioController::class, 'rechazar'])->whereNumber('aplicacion');
+    Route::get('aplicaciones/{aplicacion}/propuesta-consumo', [AplicacionInventarioController::class, 'propuesta'])->whereNumber('aplicacion');
+    Route::post('aplicaciones/{aplicacion}/aprobar', [AplicacionInventarioController::class, 'aprobar'])
+        ->whereNumber('aplicacion')->name('aplicaciones.aprobar');
+    Route::post('aplicaciones/{aplicacion}/anular', [AplicacionInventarioController::class, 'anular'])
+        ->whereNumber('aplicacion')->name('aplicaciones.anular');
     Route::middleware(RoleMiddleware::class)->group(function () {
         Route::post('tratamientos', [TratamientoInventarioController::class, 'store']);
         Route::patch('tratamientos/{id}', [TratamientoInventarioController::class, 'update'])->whereNumber('id');
         Route::put('tratamientos/{id}/receta', [TratamientoInventarioController::class, 'receta'])->whereNumber('id');
+        Route::post('tratamientos/{id}/finalizar', [TratamientoInventarioController::class, 'finalizar'])->whereNumber('id');
     });
 });
 Route::prefix('v2/inventario')->middleware('auth:api')->name('inventario.')->group(function () {
