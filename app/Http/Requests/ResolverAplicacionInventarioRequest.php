@@ -20,10 +20,12 @@ class ResolverAplicacionInventarioRequest extends ApiWriteRequest
         }
 
         $id = ['required', 'integer', new IntegerInput, 'min:1'];
+        $previsualizacion = $this->routeIs('inventario.aplicaciones.previsualizar-asignaciones');
 
         return [
-            'modo' => ['required', 'in:fifo,manual'],
+            'modo' => ['required', $previsualizacion ? 'in:manual' : 'in:fifo,manual'],
             'propuesta_id' => ['sometimes', 'required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'valoracion_id' => $previsualizacion ? ['prohibited'] : ['sometimes', 'required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'asignaciones' => ['required_if:modo,manual', 'prohibited_unless:modo,manual', 'array', 'list', 'min:1', 'max:2000'],
             'asignaciones.*' => ['array:consumo_id,lote_id,cantidad'],
             'asignaciones.*.consumo_id' => $id,

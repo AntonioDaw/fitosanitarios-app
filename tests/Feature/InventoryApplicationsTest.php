@@ -363,6 +363,40 @@ class InventoryApplicationsTest extends TestCase
         $this->assertDatabaseCount('movimientos_inventario', 3);
     }
 
+    public function test_manual_preview_matches_approved_cost_and_rejects_a_different_reviewed_selection(): void
+    {
+        [$admin, $worker, $input, $parcelas] = $this->fixtures();
+        $input['productos'] = [$input['productos'][0]];
+        $parcelas[0]['litros_agua'] = '1000';
+        $uri = $this->pendiente($admin, $worker, $input, [$parcelas[0]]);
+        $this->actingAs($admin, 'api');
+        $producto = $input['productos'][0]['producto_id'];
+        $primera = $this->recepcion($producto, 'A', '1', '2.40');
+        $segunda = $this->recepcion($producto, 'B', '1', '7.20');
+        $consumo = $this->getJson("$uri/propuesta-consumo")->assertOk()->json('data.asignaciones.0.consumo_id');
+        $a = ['modo' => 'manual', 'asignaciones' => [['consumo_id' => $consumo, 'lote_id' => $primera['lote_id'], 'cantidad' => '1']]];
+        $b = ['modo' => 'manual', 'asignaciones' => [['consumo_id' => $consumo, 'lote_id' => $segunda['lote_id'], 'cantidad' => '1']]];
+        $this->actingAs($worker, 'api');
+        $this->postJson("$uri/previsualizar-asignaciones", $a)->assertForbidden();
+        $this->actingAs($admin, 'api');
+        $previa = $this->postJson("$uri/previsualizar-asignaciones", $a)->assertOk()
+            ->assertJsonPath('data.costes.total.0.coste', '2.40')
+            ->assertJsonPath('data.costes.por_producto.0.producto_id', $producto)
+            ->assertJsonPath('data.costes.por_producto.0.importes.0.coste', '2.40')
+            ->assertJsonPath('data.costes.por_parcela.0.parcela_id', $parcelas[0]['parcela_id'])
+            ->assertJsonPath('data.costes.por_parcela.0.importes.0.coste', '2.40')
+            ->assertJsonPath('data.asignaciones.0.partida_id', $primera['partida_id'])
+            ->assertJsonPath('data.faltantes', [])->json('data');
+        $this->assertDatabaseCount('movimientos_inventario', 2);
+        $this->assertDatabaseHas('partidas_inventario', ['id' => $primera['partida_id'], 'cantidad_disponible' => '1']);
+        $this->postJson("$uri/aprobar", $b + ['valoracion_id' => $previa['valoracion_id']])
+            ->assertConflict()->assertJsonPath('code', 'VALORACION_DESACTUALIZADA');
+        $this->assertDatabaseCount('movimientos_inventario', 2);
+        $this->postJson("$uri/aprobar", $a + ['propuesta_id' => $previa['propuesta_id'], 'valoracion_id' => $previa['valoracion_id']])
+            ->assertOk()->assertJsonPath('data.costes.total.0.coste', '2.40');
+        $this->assertDatabaseCount('movimientos_inventario', 3);
+    }
+
     public function test_returns_to_the_original_lot_even_if_it_expired_after_approval(): void
     {
         [$admin, $worker, $input, $parcelas] = $this->fixtures();

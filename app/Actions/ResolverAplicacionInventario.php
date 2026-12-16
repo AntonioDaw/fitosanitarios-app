@@ -22,15 +22,20 @@ class ResolverAplicacionInventario
         private ActualizarIncidenciasInventario $incidencias,
     ) {}
 
-    public function propuesta(AplicacionInventario $aplicacion): array
+    public function propuesta(AplicacionInventario $aplicacion, ?array $manual = null): array
     {
         $this->exigirEstado($aplicacion, Estado::Pendiente);
 
-        $plan = ($this->asignar)($aplicacion);
+        $plan = ($this->asignar)($aplicacion, $manual);
         $plan['coste_estimado'] = collect($plan['asignaciones'])->groupBy('moneda')
             ->map(fn ($lineas, string $moneda) => [
                 'moneda' => $moneda, 'coste' => (string) BigDecimal::sum('0.00', ...$lineas->pluck('coste')->all()),
             ])->values();
+
+        if ($manual !== null) {
+            $plan['costes'] = $this->costes($plan['asignaciones']);
+            $plan['valoracion_id'] = $this->valoracionId($plan);
+        }
 
         return $plan;
     }
@@ -43,6 +48,9 @@ class ResolverAplicacionInventario
 
             if (isset($datos['propuesta_id']) && $datos['propuesta_id'] !== $plan['propuesta_id']) {
                 $this->conflicto('PROPUESTA_DESACTUALIZADA', 'Las existencias cambiaron. Consulta una propuesta nueva.');
+            }
+            if (isset($datos['valoracion_id']) && $datos['valoracion_id'] !== $this->valoracionId($plan)) {
+                $this->conflicto('VALORACION_DESACTUALIZADA', 'La valoración revisada cambió. Consulta una previsualización nueva.');
             }
             if ($plan['faltantes'] !== []) {
                 $this->conflicto('STOCK_INSUFICIENTE', 'No hay existencias utilizables suficientes.', ['faltantes' => $plan['faltantes']]);
@@ -124,6 +132,31 @@ class ResolverAplicacionInventario
 
             throw $error;
         }
+    }
+
+    /** La huella incluye disponibilidad, selección y valoración exactas, sin redondear importes. */
+    private function valoracionId(array $plan): string
+    {
+        return hash('sha256', json_encode([$plan['propuesta_id'], $plan['asignaciones'], $plan['faltantes']], JSON_THROW_ON_ERROR));
+    }
+
+    private function costes(array $asignaciones): array
+    {
+        $totales = $productos = $parcelas = [];
+        foreach ($asignaciones as $linea) {
+            $moneda = $linea['moneda'];
+            $coste = BigDecimal::of($linea['coste']);
+            $totales[$moneda] = ($totales[$moneda] ?? BigDecimal::zero())->plus($coste);
+            $productos[$linea['producto_id']][$moneda] = ($productos[$linea['producto_id']][$moneda] ?? BigDecimal::zero())->plus($coste);
+            $parcelas[$linea['parcela_id']][$moneda] = ($parcelas[$linea['parcela_id']][$moneda] ?? BigDecimal::zero())->plus($coste);
+        }
+        $importes = fn (array $valores) => collect($valores)
+            ->map(fn (BigDecimal $valor, string $moneda) => ['moneda' => $moneda, 'coste' => (string) $valor])->values();
+        $agrupar = fn (array $grupos, string $campo) => collect($grupos)
+            ->map(fn (array $valores, int $id) => [$campo => $id, 'importes' => $importes($valores)])->values();
+
+        return ['total' => $importes($totales), 'por_producto' => $agrupar($productos, 'producto_id'),
+            'por_parcela' => $agrupar($parcelas, 'parcela_id')];
     }
 
     private function conflicto(string $codigo, string $mensaje, array $datos = []): never

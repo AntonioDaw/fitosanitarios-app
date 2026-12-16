@@ -101,6 +101,11 @@ class AplicacionInventarioController extends Controller
         return response()->json(['status' => 'success', 'data' => $resolver->propuesta($aplicacion)]);
     }
 
+    public function previsualizarAsignaciones(ResolverAplicacionInventarioRequest $request, AplicacionInventario $aplicacion, ResolverAplicacionInventario $resolver): JsonResponse
+    {
+        return response()->json(['status' => 'success', 'data' => $resolver->propuesta($aplicacion, $request->validated('asignaciones'))]);
+    }
+
     public function aprobar(ResolverAplicacionInventarioRequest $request, AplicacionInventario $aplicacion, ResolverAplicacionInventario $resolver): JsonResponse
     {
         return $this->respuesta($resolver->aprobar($aplicacion, $request->user('api'), $request->validated()), economia: true);

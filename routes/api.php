@@ -33,6 +33,8 @@ Route::prefix('v2')->middleware(['auth:api', CuentaActiva::class])->name('invent
     Route::post('aplicaciones', [AplicacionInventarioController::class, 'store'])->name('aplicaciones.registrar');
     Route::post('aplicaciones/{aplicacion}/rechazar', [AplicacionInventarioController::class, 'rechazar'])->whereNumber('aplicacion');
     Route::get('aplicaciones/{aplicacion}/propuesta-consumo', [AplicacionInventarioController::class, 'propuesta'])->whereNumber('aplicacion');
+    Route::post('aplicaciones/{aplicacion}/previsualizar-asignaciones', [AplicacionInventarioController::class, 'previsualizarAsignaciones'])
+        ->whereNumber('aplicacion')->name('aplicaciones.previsualizar-asignaciones');
     Route::post('aplicaciones/{aplicacion}/aprobar', [AplicacionInventarioController::class, 'aprobar'])
         ->whereNumber('aplicacion')->name('aplicaciones.aprobar');
     Route::post('aplicaciones/{aplicacion}/anular', [AplicacionInventarioController::class, 'anular'])
