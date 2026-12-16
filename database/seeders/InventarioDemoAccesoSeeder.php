@@ -2,25 +2,24 @@
 
 namespace Database\Seeders;
 
-use App\Models\Cultivo;
-use App\Models\Sector;
-use App\Models\Tratamiento;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Completa la fotografía v2 con acceso y cultivos para un entorno local de demostración.
+ * Prepara el acceso a la fotografía v2 en un entorno local o de pruebas aislado.
  * Lee la contraseña desde un archivo privado indicado por INVENTORY_DEMO_PASSWORD_FILE.
  */
 class InventarioDemoAccesoSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('local') || config('database.default') !== 'mysql'
-            || config('database.connections.mysql.host') !== 'db'
-            || config('database.connections.mysql.database') !== 'fitosanitarios_dev') {
+        $local = app()->environment('local') && config('database.connections.mysql.host') === 'db'
+            && config('database.connections.mysql.database') === 'fitosanitarios_dev';
+        $aislado = app()->environment('testing') && config('database.connections.mysql.host') === 'fitosanitarios-43-db'
+            && config('database.connections.mysql.database') === 'fitosanitarios_43_test';
+        if (config('database.default') !== 'mysql' || (! $local && ! $aislado)) {
             throw new LogicException('El acceso de demostración exige el MySQL local del proyecto.');
         }
 
@@ -45,15 +44,6 @@ class InventarioDemoAccesoSeeder extends Seeder
                 $usuario->saveOrFail();
             }
 
-            $tratamiento = Tratamiento::whereHas('versionesInventario')->firstOrFail();
-            $cultivo = Cultivo::firstOrCreate(
-                ['nombre' => 'Cultivo sintético v2'],
-                ['tipo_id' => $tratamiento->tipo_id],
-            );
-            $tratamiento->cultivos()->syncWithoutDetaching([$cultivo->id]);
-            foreach (Sector::all() as $sector) {
-                $sector->cultivos()->syncWithoutDetaching([$cultivo->id]);
-            }
         });
     }
 }

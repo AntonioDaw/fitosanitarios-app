@@ -63,8 +63,7 @@ class InventoryApplicationsTest extends TestCase
         $this->putJson("$ruta/receta", ['version_esperada' => $version, 'productos' => $receta])->assertConflict();
         $this->getJson("$ruta/versiones")->assertOk()->assertJsonPath('pagination.total', 2);
         $this->getJson('/api/tratamientos/'.$tratamiento['id'])->assertNotFound();
-        $this->getJson('/api/tratamientos')->assertOk()->assertJsonPath('pagination.total', 0);
-        $this->assertDatabaseCount('producto_tratamiento', 0);
+        $this->getJson('/api/tratamientos')->assertNotFound();
         $this->assertDatabaseCount('tratamiento_versiones', 2);
         $tercero = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
         try {
@@ -182,7 +181,6 @@ class InventoryApplicationsTest extends TestCase
         $this->getJson($inventario)->assertOk()->assertJsonPath('data.0.consumo_pendiente', '0.000000')
             ->assertJsonPath('data.0.stock_tras_aprobacion', '0.000000');
         $this->assertDatabaseCount('movimientos_inventario', 0);
-        $this->assertDatabaseCount('aplicacions', 0);
     }
 
     public function test_failure_writing_a_later_plot_rolls_back_the_application_and_its_lines(): void

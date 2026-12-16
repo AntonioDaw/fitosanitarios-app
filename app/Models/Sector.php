@@ -32,12 +32,4 @@ class Sector extends Model
     {
         return $query->with('parcela:id,numero_parcela,nombre')->withExists('cultivos');
     }
-
-    /** @return BelongsToMany<Aplicacion, $this> */
-    public function aplicaciones(): BelongsToMany
-    {
-        return $this->belongsToMany(Aplicacion::class, 'aplicacion_sector')
-            ->withPivot('litros_aplicados')
-            ->withTimestamps();
-    }
 }

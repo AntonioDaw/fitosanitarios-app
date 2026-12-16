@@ -50,7 +50,6 @@ class InventoryReceptionTest extends TestCase
 
         $this->assertNotSame($first['partida_id'], $second['partida_id']);
         $this->assertDatabaseCount('lotes_inventario', 1);
-        $this->assertDatabaseCount('unidad_productos', 0);
         $this->assertDatabaseHas('lotes_inventario', ['caduca_el' => $data['caducidad']]);
 
         foreach (Adquisicion::with('partidas.movimientos', 'operacion')->get() as $receipt) {

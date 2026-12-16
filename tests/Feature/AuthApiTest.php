@@ -87,15 +87,14 @@ class AuthApiTest extends TestCase
         $this->getJson('/api/me', $headers)->assertUnauthorized();
     }
 
-    public function test_regular_users_cannot_plant_or_assign_another_person(): void
+    public function test_regular_users_cannot_plant_or_edit_treatments(): void
     {
         $user = User::factory()->create();
-        $other = User::factory()->create();
         $this->actingAs($user, 'api');
 
         $this->postJson('/api/cultivos/plantar/1')->assertForbidden();
-        $this->postJson('/api/aplicaciones', ['user_id' => $other->id])->assertForbidden();
-        $this->postJson('/api/aplicaciones', ['user_id' => $user->id])->assertUnprocessable();
+        $this->postJson('/api/v2/tratamientos', ['tipo_id' => 1])->assertForbidden();
+        $this->postJson('/api/v2/aplicaciones', [])->assertUnprocessable();
     }
 
     /** Simula peticiones HTTP independientes dentro de la misma aplicación de pruebas. */

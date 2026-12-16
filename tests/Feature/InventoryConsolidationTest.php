@@ -105,8 +105,6 @@ class InventoryConsolidationTest extends TestCase
         $this->admin();
         $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
         $datos = $this->entrada($producto->id);
-        $this->postJson('/api/unidadproductos/lote', array_replace($datos, ['cantidad' => 251]))->assertUnprocessable()
-            ->assertJsonValidationErrors('cantidad');
         $this->postJson('/api/v2/aplicaciones', [
             'tratamiento_id' => 1, 'fecha_realizacion' => now('Europe/Madrid')->toDateString(),
             'parcelas' => array_fill(0, 51, ['parcela_id' => 1, 'cobertura' => 'parcial', 'sectores_ids' => [1], 'litros_agua' => '1']),
@@ -118,7 +116,6 @@ class InventoryConsolidationTest extends TestCase
                 ['parcela_id' => 2, 'cobertura' => 'parcial', 'sectores_ids' => range(126, 251), 'litros_agua' => '1'],
             ],
         ])->assertUnprocessable()->assertJsonValidationErrors('parcelas');
-        $this->assertDatabaseCount('unidad_productos', 0);
         $this->assertDatabaseCount('aplicaciones_inventario', 0);
     }
 

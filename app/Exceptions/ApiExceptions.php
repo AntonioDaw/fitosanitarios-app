@@ -56,10 +56,6 @@ class ApiExceptions
                 $request->is('api/login') && $request->isMethod('POST') => [
                     'error' => 'Error interno del servidor',
                 ],
-                $request->is('api/unidadproductos/lote') && $request->isMethod('POST') => [
-                    'message' => 'Error al registrar las unidades.',
-                    'error' => 'Error interno del servidor',
-                ],
                 $request->is('api/usuarios', 'api/usuarios/*')
                     && ($request->isMethod('POST') || $request->isMethod('PUT')) => [
                         'message' => 'No se pudo guardar el usuario.',

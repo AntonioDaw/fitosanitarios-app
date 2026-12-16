@@ -11,6 +11,7 @@ use App\Enums\UnidadBaseInventario;
 use App\Models\Adquisicion;
 use App\Models\AplicacionInventario;
 use App\Models\AplicacionInventarioConsumo;
+use App\Models\Cultivo;
 use App\Models\IncidenciaInventario;
 use App\Models\LoteInventario;
 use App\Models\MovimientoInventario;
@@ -82,6 +83,13 @@ class InventarioDemoSeeder extends Seeder
             $version2 = $this->recipe($treatment, $admin, 2, $versionDay->setHour(15), [$liquid, $solid], ['3.000000', '2.000000']);
             $plotA = $this->plot('Parcela sintética A', 901);
             $plotB = $this->plot('Parcela sintética B', 902);
+            $crop = Cultivo::create(['nombre' => 'Cultivo sintético v2', 'tipo_id' => $type->id]);
+            $treatment->cultivos()->attach($crop->id);
+            foreach ([$plotA, $plotB] as $plot) {
+                foreach ($plot->sectors as $sector) {
+                    $sector->cultivos()->attach($crop->id);
+                }
+            }
 
             $approved = $this->application($version1, $worker, $versionDay, $today->subDays(9), [
                 [$plotA, CoberturaParcela::Completa, '1000.000000', ['2.000000', '1.000000']],

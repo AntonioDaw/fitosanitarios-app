@@ -1,14 +1,10 @@
 param(
     [string] $BackendImage = 'fitosanitarios-v2-dev-backend',
     [string] $MySqlImage = 'mysql:8.0.46',
-    [switch] $Benchmark,
     [switch] $Inventory
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Benchmark -and $Inventory) {
-    throw 'Seleccione una sola suite.'
-}
 $dockerOptions = @('--context', 'desktop-linux')
 $backendRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $testId = [Guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -18,6 +14,7 @@ $testDatabase = 'fitosanitarios_43_test'
 $testPassword = [Guid]::NewGuid().ToString('N')
 $testJwt = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $testAppKey = 'base64:' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes([Guid]::NewGuid().ToString('N')))
+$demoPasswordFile = Join-Path ([System.IO.Path]::GetTempPath()) "fitosanitarios-493-demo-$testId.txt"
 
 function Invoke-TestDocker {
     & docker @dockerOptions @args
@@ -67,6 +64,10 @@ try {
     $mounts += @('--volume', "$($bootstrap):/app/bootstrap/app.php:ro")
     $inventoryConfig = Join-Path $backendRoot 'config/inventory.php'
     $mounts += @('--volume', "$($inventoryConfig):/app/config/inventory.php:ro")
+    if ($Inventory) {
+        Set-Content -LiteralPath $demoPasswordFile -Value ([Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')) -NoNewline -Encoding ascii
+        $mounts += @('--volume', "$($demoPasswordFile):/tmp/demo-password:ro")
+    }
     $testEnvironment = @(
         '-e', 'APP_ENV=testing', '-e', 'APP_DEBUG=false', '-e', "APP_KEY=$testAppKey", '-e', "JWT_SECRET=$testJwt",
         '-e', 'DB_CONNECTION=mysql', '-e', 'DB_URL=', '-e', 'DB_HOST=fitosanitarios-43-db',
@@ -74,17 +75,14 @@ try {
         '-e', 'CACHE_STORE=array', '-e', 'SESSION_DRIVER=array', '-e', 'BCRYPT_ROUNDS=4'
     )
     $runArgs = @('run', '--pull=never', '--rm', '--network', $testNetwork) + $mounts + $testEnvironment + @($BackendImage)
+    Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
     if ($Inventory) {
+        $runArgs = $runArgs[0..($runArgs.Count - 2)] + @('-e', 'INVENTORY_DEMO_PASSWORD_FILE=/tmp/demo-password', $BackendImage)
         Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest' tests/Feature
-        Invoke-TestDocker @runArgs php artisan migrate:rollback --step=10 --force --no-interaction
-        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction --seed --seeder=InventarioDemoSeeder
-    }
-    elseif ($Benchmark) {
-        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
-        Invoke-TestDocker @runArgs php tests/Integration/benchmark-mysql.php
+        Invoke-TestDocker @runArgs php artisan db:seed --class=DatabaseSeeder --force --no-interaction
+        Invoke-TestDocker @runArgs php tests/Integration/verify-demo-seeder.php
     }
     else {
-        Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
         Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
     }
 }
@@ -94,5 +92,8 @@ finally {
     }
     if ($networkCreated) {
         Invoke-TestDocker network rm $testNetwork | Out-Null
+    }
+    if (Test-Path -LiteralPath $demoPasswordFile) {
+        Remove-Item -LiteralPath $demoPasswordFile
     }
 }

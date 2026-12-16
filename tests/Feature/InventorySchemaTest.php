@@ -42,7 +42,7 @@ class InventorySchemaTest extends TestCase
         $this->assertDatabaseCount('movimientos_inventario', 15);
         $this->assertDatabaseCount('incidencias_inventario', 2);
         $this->assertDatabaseCount('entregas_incidencia', 4);
-        $this->assertDatabaseCount('unidad_productos', 0);
+        $this->assertSame(2, DB::table('users')->whereIn('role', ['admin', 'user'])->count());
 
         $lot = LoteInventario::where('numero_fabricacion', 'DEMO-LIQ-A')->firstOrFail();
         $this->assertSame(['20.00', '64.00'], $lot->adquisiciones()->orderBy('id')->pluck('precio_total')->all());

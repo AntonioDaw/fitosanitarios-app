@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AplicacionController;
 use App\Http\Controllers\AplicacionInventarioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CaducidadLoteController;
@@ -13,9 +12,7 @@ use App\Http\Controllers\ProductoInventarioController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\SectorController;
 use App\Http\Controllers\TipoController;
-use App\Http\Controllers\TratamientoController;
 use App\Http\Controllers\TratamientoInventarioController;
-use App\Http\Controllers\UnidadProductoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\CuentaActiva;
 use App\Http\Middleware\RoleMiddleware;
@@ -130,35 +127,6 @@ Route::middleware(['auth:api', CuentaActiva::class])->group(function () {
         Route::delete('productos/{id}', [ProductoController::class, 'destroy']);
     });
     Route::get('/listaproductos', [ProductoController::class, 'listaProductos']);
-
-    Route::get('unidadproductos', [UnidadProductoController::class, 'index']);
-    Route::get('unidadproductos/{id}', [UnidadProductoController::class, 'show'])->whereNumber('id');
-    Route::middleware(RoleMiddleware::class)->group(function () {
-        Route::post('unidadproductos', [UnidadProductoController::class, 'store']);
-        Route::put('unidadproductos/{unidadProducto}', [UnidadProductoController::class, 'update'])->whereNumber('unidadProducto');
-        Route::delete('unidadproductos/{id}', [UnidadProductoController::class, 'destroy'])->whereNumber('id');
-        Route::post('/unidadproductos/lote', [UnidadProductoController::class, 'storeLote']);
-    });
-
-    Route::get('tratamientos', [TratamientoController::class, 'index']);
-    Route::get('tratamientos/form', [TratamientoController::class, 'tratamientosForm']);
-    Route::get('tratamientos/{id}', [TratamientoController::class, 'show'])->whereNumber('id');
-    Route::middleware(RoleMiddleware::class)->group(function () {
-        Route::post('tratamientos', [TratamientoController::class, 'store']);
-        Route::put('tratamientos/{tratamiento}', [TratamientoController::class, 'update'])->whereNumber('tratamiento');
-        Route::delete('tratamientos/{id}', [TratamientoController::class, 'destroy'])->whereNumber('id');
-        Route::post('/tratamientos/{id}/avanzar', [TratamientoController::class, 'avanzarEstado'])->whereNumber('id');
-    });
-    Route::get('tratamientos/tipo/{id}', [TratamientoController::class, 'tratamientosTipo'])->name('api.tratamientos.tipo');
-
-    Route::post('aplicaciones', [AplicacionController::class, 'store']);
-    Route::get('aplicaciones', [AplicacionController::class, 'index']);
-    Route::get('aplicaciones/{id}', [AplicacionController::class, 'show'])->whereNumber('id');
-    Route::middleware(RoleMiddleware::class)->group(function () {
-        Route::post('aplicaciones/aprobar/{id}', [AplicacionController::class, 'aprobar'])->whereNumber('id');
-        Route::post('aplicaciones/rechazar/{id}', [AplicacionController::class, 'rechazar'])->whereNumber('id');
-        Route::delete('aplicaciones/{aplicacion}', [AplicacionController::class, 'destroy'])->whereNumber('aplicacion');
-    });
 
     Route::get('/usuarios', [UsuarioController::class, 'index'])->name('api.usuarios.index');
     Route::get('usuarios/{id}', [UsuarioController::class, 'show'])->whereNumber('id');

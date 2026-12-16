@@ -6,10 +6,7 @@ use App\Models\Cultivo;
 use App\Models\Parcela;
 use App\Models\Producto;
 use App\Models\Proveedor;
-use App\Models\Tipo;
-use App\Models\Tratamiento;
 use App\Models\TratamientoVersion;
-use App\Models\UnidadProducto;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,109 +26,6 @@ class MySqlIntegrityTest extends TestCase
             || $connection->getConfig('host') !== 'fitosanitarios-43-db'
             || $connection->getDatabaseName() !== 'fitosanitarios_43_test') {
             throw new LogicException('Ejecute esta suite con run-mysql.ps1 y su MySQL descartable.');
-        }
-    }
-
-    public function test_two_batches_and_a_single_acquisition_get_distinct_codes(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $product = Producto::factory()->create();
-        $stock = ['producto_id' => $product->id, 'proveedor_id' => $this->provider('00000001A')->id];
-        $results = $this->runConcurrently($admin, 'productos', $product->id, [
-            ['POST', '/api/unidadproductos/lote', $stock + ['cantidad' => 3]],
-            ['POST', '/api/unidadproductos/lote', $stock + ['cantidad' => 2]],
-            ['POST', '/api/unidadproductos', $stock],
-        ]);
-
-        $this->assertSame([201, 201, 201], array_column($results, 'status'));
-        $units = UnidadProducto::where('producto_id', $product->id)->orderBy('codigo_interno')->get();
-        $prefix = UnidadProducto::prefijoCodigo($product->id, $stock['proveedor_id']);
-        $this->assertSame(array_map(fn ($number) => $prefix.'00'.$number, range(1, 6)), $units->pluck('codigo_interno')->all());
-        $this->assertSame(5, $units->where('estado', 0)->count());
-        $this->assertSame(1, $units->where('estado', 2)->count());
-    }
-
-    public function test_identical_applications_contending_for_a_unit_only_consume_once(): void
-    {
-        $worker = User::factory()->create(['role' => 'user']);
-        $product = Producto::factory()->create();
-        $provider = $this->provider('00000002A');
-        $unit = UnidadProducto::create(['producto_id' => $product->id, 'proveedor_id' => $provider->id, 'estado' => 0]);
-        $treatment = $this->treatment(1);
-        $treatment->productos()->attach($product, ['cantidad_por_100_litros' => 1.5]);
-        $sector = Parcela::factory()->create()->sectors()->create(['numero_sector' => 1]);
-        $data = [
-            'user_id' => $worker->id, 'tratamiento_id' => $treatment->id, 'litros' => 500.5,
-            'sectors' => [['id' => $sector->id, 'litros_aplicados' => 500.5]],
-            'unidad_productos' => [['id' => $unit->id, 'estado' => 1]],
-        ];
-        $request = ['POST', '/api/aplicaciones', $data];
-        $results = $this->runConcurrently($worker, 'unidad_productos', $unit->id, [$request, $request]);
-        usort($results, fn ($left, $right) => $left['status'] <=> $right['status']);
-
-        $this->assertSame([201, 422], array_column($results, 'status'));
-        $this->assertSame(7.51, $results[0]['body']['aplicacion']['gasto_por_producto'][0]['cantidad']);
-        $this->assertArrayHasKey('unidad_productos.0.estado', $results[1]['body']['errors']);
-        $this->assertSame(1, DB::table('aplicacions')->where('tratamiento_id', $treatment->id)->count());
-        $this->assertSame(1, DB::table('aplicacion_unidad_producto')->where('unidad_producto_id', $unit->id)->count());
-        $this->assertSame(1, DB::table('aplicacion_sector')->where('sector_id', $sector->id)->count());
-        $this->assertSame(1, $unit->refresh()->estado);
-    }
-
-    public function test_two_competing_advances_observe_the_latest_treatment_state(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $treatment = $this->treatment(0);
-        $request = ['POST', "/api/tratamientos/{$treatment->id}/avanzar", []];
-        $results = $this->runConcurrently($admin, 'tratamientos', $treatment->id, [$request, $request]);
-        $states = array_map(fn ($result) => $result['body']['nuevo_estado'] ?? null, $results);
-        sort($states);
-
-        $this->assertSame([200, 200], array_column($results, 'status'));
-        $this->assertSame([1, 2], $states);
-        $this->assertSame(2, $treatment->refresh()->estado);
-    }
-
-    public function test_a_treatment_edit_racing_with_activation_keeps_both_pivots_consistent(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $treatment = $this->treatment(0);
-        [$firstCrop, $secondCrop] = Cultivo::factory()->count(2)->create(['tipo_id' => $treatment->tipo_id])->all();
-        [$firstProduct, $secondProduct] = Producto::factory()->count(2)->create()->all();
-        $treatment->cultivos()->attach($firstCrop);
-        $treatment->productos()->attach($firstProduct, ['cantidad_por_100_litros' => 1.25]);
-        $data = [
-            'tipo_id' => $treatment->tipo_id, 'descripcion' => 'Edición', 'cultivos' => [$secondCrop->id],
-            'productos' => [['id' => $secondProduct->id, 'cantidad_por_100_litros' => '2.5']],
-        ];
-        [$edit, $advance] = $this->runConcurrently($admin, 'tratamientos', $treatment->id, [
-            ['PUT', "/api/tratamientos/{$treatment->id}", $data],
-            ['POST', "/api/tratamientos/{$treatment->id}/avanzar", []],
-        ]);
-        $this->assertSame(200, $advance['status']);
-        $this->assertContains($edit['status'], [200, 403]);
-        $edited = $edit['status'] === 200;
-        $this->assertSame(1, $treatment->refresh()->estado);
-        $this->assertSame($edited ? 'Edición' : 'Tratamiento de prueba', $treatment->descripcion);
-        $this->assertSame([$edited ? $secondCrop->id : $firstCrop->id], $treatment->cultivos()->pluck('cultivos.id')->all());
-        $this->assertSame([$edited ? $secondProduct->id : $firstProduct->id], $treatment->productos()->pluck('productos.id')->all());
-    }
-
-    public function test_mysql_rolls_back_a_batch_on_a_failure_after_the_first_insert(): void
-    {
-        $this->actingAs(User::factory()->create(['role' => 'admin']), 'api');
-        $product = Producto::factory()->create();
-        $stock = ['producto_id' => $product->id, 'proveedor_id' => $this->provider('00000003A')->id];
-        DB::unprepared("CREATE TRIGGER integrity_fail_batch BEFORE INSERT ON unidad_productos FOR EACH ROW
-            BEGIN IF NEW.codigo_interno LIKE '%-002' THEN
-                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Fallo inducido de la segunda unidad';
-            END IF; END");
-        try {
-            $this->postJson('/api/unidadproductos/lote', $stock + ['cantidad' => 2])
-                ->assertServerError()->assertJsonStructure(['message', 'error']);
-            $this->assertSame(0, UnidadProducto::where('producto_id', $product->id)->count());
-        } finally {
-            DB::unprepared('DROP TRIGGER integrity_fail_batch');
         }
     }
 
@@ -497,13 +391,6 @@ class MySqlIntegrityTest extends TestCase
         return Proveedor::create([
             'nombre' => "Proveedor {$nif}", 'nif' => $nif, 'direccion' => 'Calle Prueba',
             'telefono' => '000000000', 'email' => 'proveedor@example.test', 'contacto' => 'Prueba',
-        ]);
-    }
-
-    private function treatment(int $state): Tratamiento
-    {
-        return Tratamiento::create([
-            'tipo_id' => Tipo::factory()->create()->id, 'descripcion' => 'Tratamiento de prueba', 'estado' => $state,
         ]);
     }
 }

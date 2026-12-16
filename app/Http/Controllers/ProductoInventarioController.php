@@ -30,8 +30,7 @@ class ProductoInventarioController extends Controller
                 return $registro;
             }
             if ($registro->stock_minimo !== null || $registro->lotesInventario()->exists()
-                || TratamientoVersionProducto::where('producto_id', $registro->id)->exists()
-                || ($registro->unidad_base !== null && ($registro->unidad_productos()->exists() || $registro->tratamientos()->exists()))) {
+                || TratamientoVersionProducto::where('producto_id', $registro->id)->exists()) {
                 throw new HttpResponseException(response()->json([
                     'code' => 'UNIDAD_BASE_EN_USO',
                     'message' => 'La unidad está vinculada al inventario, al mínimo o a una receta.',
