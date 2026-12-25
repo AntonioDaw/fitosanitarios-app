@@ -57,3 +57,89 @@ jobs:
         run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - name: Check Laravel Pint formatting
         run: ./vendor/bin/pint --test
+
+  mysql-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      JWT_SECRET: ci-only-placeholder-jwt-secret-with-at-least-32-characters
+      DB_CONNECTION: mysql
+      DB_URL: ''
+      DB_HOST: fitosanitarios-43-db
+      DB_PORT: '3306'
+      DB_DATABASE: fitosanitarios_43_test
+      DB_USERNAME: root
+      DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-mysql
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: '4'
+    services:
+      mysql:
+        image: mysql:8.0.46
+        env:
+          MYSQL_DATABASE: fitosanitarios_43_test
+          MYSQL_ROOT_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-mysql
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    steps:
+      - name: Check out backend
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, dom, fileinfo, sodium
+          coverage: none
+          tools: composer:v2
+      - name: Cache Composer downloads
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-php84-${{ hashFiles('composer.lock') }}
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check MySQL isolation and version
+        run: |
+          echo '127.0.0.1 fitosanitarios-43-db' | sudo tee -a /etc/hosts >/dev/null
+          php <<'PHP'
+          <?php
+          $host = getenv('DB_HOST');
+          $database = getenv('DB_DATABASE');
+          if ($host !== 'fitosanitarios-43-db' || gethostbyname($host) !== '127.0.0.1'
+              || $database !== 'fitosanitarios_43_test' || getenv('GITHUB_ACTIONS') !== 'true') {
+              throw new RuntimeException('MySQL no está aislado en el runner de Actions.');
+          }
+          $pdo = new PDO("mysql:host=$host;dbname=$database", getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+          $version = $pdo->query('SELECT VERSION()')->fetchColumn();
+          if (!str_starts_with($version, '8.0.46') || $pdo->query('SELECT DATABASE()')->fetchColumn() !== $database) {
+              throw new RuntimeException('La versión o la base MySQL no coincide con el entorno temporal.');
+          }
+          echo "MySQL $version; base $database; host local verificado.\n";
+          PHP
+      - name: Migrate isolated MySQL
+        run: php artisan migrate --force --no-interaction
+      - name: MySQL integrity and concurrency
+        run: ./vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
+      - name: MySQL inventory regression
+        run: ./vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest' tests/Feature
+      - name: Seed and verify isolated MySQL
+        run: |
+          export INVENTORY_DEMO_PASSWORD_FILE="$(mktemp)"
+          trap 'rm -f "$INVENTORY_DEMO_PASSWORD_FILE"' EXIT
+          chmod 600 "$INVENTORY_DEMO_PASSWORD_FILE"
+          openssl rand -hex 32 > "$INVENTORY_DEMO_PASSWORD_FILE"
+          php artisan db:seed --class=DatabaseSeeder --force --no-interaction
+          php tests/Integration/verify-demo-seeder.php
