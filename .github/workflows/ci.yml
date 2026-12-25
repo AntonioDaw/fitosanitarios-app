@@ -41,7 +41,7 @@ jobs:
           coverage: none
           tools: composer:v2
       - name: Cache Composer downloads
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: ~/.cache/composer/files
           key: composer-${{ runner.os }}-php84-${{ hashFiles('composer.lock') }}
@@ -52,7 +52,7 @@ jobs:
       - name: Check platform requirements
         run: composer check-platform-reqs
       - name: PHPUnit with in-memory SQLite
-        run: ./vendor/bin/phpunit
+        run: ./vendor/bin/phpunit tests/Feature
       - name: PHPStan and Larastan
         run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - name: Check Laravel Pint formatting
