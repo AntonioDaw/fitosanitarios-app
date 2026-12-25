@@ -1,0 +1,59 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [desarrollo/v2]
+  pull_request:
+    branches: [desarrollo/v2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      JWT_SECRET: ci-only-placeholder-jwt-secret-with-at-least-32-characters
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    steps:
+      - name: Check out backend
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, mbstring, dom, fileinfo, sodium
+          coverage: none
+          tools: composer:v2
+      - name: Cache Composer downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-php84-${{ hashFiles('composer.lock') }}
+      - name: Validate Composer manifest
+        run: composer validate --strict --no-check-publish
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check platform requirements
+        run: composer check-platform-reqs
+      - name: PHPUnit with in-memory SQLite
+        run: ./vendor/bin/phpunit
+      - name: PHPStan and Larastan
+        run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Check Laravel Pint formatting
+        run: ./vendor/bin/pint --test
