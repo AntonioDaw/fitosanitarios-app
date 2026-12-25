@@ -72,26 +72,11 @@ jobs:
       DB_PORT: '3306'
       DB_DATABASE: fitosanitarios_43_test
       DB_USERNAME: root
-      DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-mysql
       CACHE_STORE: array
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
       BCRYPT_ROUNDS: '4'
-    services:
-      mysql:
-        image: mysql:8.0.46
-        env:
-          MYSQL_DATABASE: fitosanitarios_43_test
-          MYSQL_ROOT_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-mysql
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
-          --health-interval=5s
-          --health-timeout=3s
-          --health-retries=20
     steps:
       - name: Check out backend
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,9 +96,34 @@ jobs:
           key: composer-${{ runner.os }}-php84-${{ hashFiles('composer.lock') }}
       - name: Install locked dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Start isolated MySQL
+        run: |
+          container="fitosanitarios-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}"
+          network="fitosanitarios-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker network create "$network"
+          docker run --detach --rm --name "$container" --network "$network" \
+            --publish 127.0.0.1:3306:3306 --tmpfs /var/lib/mysql \
+            --env MYSQL_DATABASE=fitosanitarios_43_test --env MYSQL_ROOT_HOST=% \
+            --env MYSQL_ROOT_PASSWORD \
+            --health-cmd='mysqladmin ping --host=127.0.0.1 --silent' \
+            --health-interval=5s --health-timeout=3s --health-retries=20 \
+            mysql:8.0.46 --innodb-lock-wait-timeout=15
+          for attempt in {1..60}; do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$container")"
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$status" = unhealthy ]; then exit 1; fi
+            sleep 1
+          done
+          [ "$status" = healthy ]
+          echo '127.0.0.1 fitosanitarios-43-db' | sudo tee -a /etc/hosts >/dev/null
       - name: Check MySQL isolation and version
         run: |
-          echo '127.0.0.1 fitosanitarios-43-db' | sudo tee -a /etc/hosts >/dev/null
+          container="fitosanitarios-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}"
+          docker inspect --format '{{json .HostConfig.Tmpfs}}' "$container" | grep -Fq '"/var/lib/mysql"'
+          docker port "$container" 3306/tcp | grep -Fxq '127.0.0.1:3306'
           php <<'PHP'
           <?php
           $host = getenv('DB_HOST');
@@ -143,3 +153,12 @@ jobs:
           openssl rand -hex 32 > "$INVENTORY_DEMO_PASSWORD_FILE"
           php artisan db:seed --class=DatabaseSeeder --force --no-interaction
           php tests/Integration/verify-demo-seeder.php
+      - name: Remove isolated MySQL
+        if: always()
+        run: |
+          container="fitosanitarios-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}"
+          network="fitosanitarios-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          docker rm --force "$container" || true
+          docker network rm "$network" || true
+          ! docker ps -a --format '{{.Names}}' | grep -Fxq "$container"
+          ! docker network ls --format '{{.Name}}' | grep -Fxq "$network"
