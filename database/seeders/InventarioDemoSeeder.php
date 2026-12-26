@@ -188,7 +188,11 @@ class InventarioDemoSeeder extends Seeder
             ]);
             $sectors = $plot->sectors()->orderBy('id')->get();
             foreach ($coverage === CoberturaParcela::Completa ? $sectors : $sectors->take(1) as $sector) {
-                $applicationPlot->sectores()->create(['parcela_id' => $plot->id, 'sector_id' => $sector->id]);
+                $crop = $sector->cultivos()->sole();
+                $applicationPlot->sectores()->create([
+                    'parcela_id' => $plot->id, 'sector_id' => $sector->id,
+                    'cultivo_id_registrado' => $crop->id, 'cultivo_nombre_registrado' => $crop->nombre,
+                ]);
             }
             foreach ($lines as $index => $line) {
                 $applicationPlot->consumos()->create([

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\UnidadBaseInventario;
+use App\Models\Cultivo;
 use App\Models\Parcela;
 use App\Models\Producto;
 use App\Models\Sector;
@@ -30,18 +31,21 @@ class PrepararAplicacionInventario
             $tratamiento = Tratamiento::whereHas('versionesInventario')->findOrFail($id);
             $version = $this->resolverVersion($tratamiento, $datos);
             $cultivos = $this->cultivos($tratamiento);
-            $parcelas = Parcela::whereHas('sectors.cultivos', fn ($query) => $query->whereIn('cultivos.id', $cultivos))
+            $parcelas = Parcela::where('activo', true)->whereHas('sectors', fn ($query) => $query
+                ->where('activo', true)->whereHas('cultivos', fn ($cultivosQuery) => $cultivosQuery
+                ->whereIn('cultivos.id', $cultivos)->where('cultivos.tipo_id', $tratamiento->tipo_id)))
                 ->when($datos['search'] ?? null, fn ($query, $texto) => $query->where(function ($filtro) use ($texto) {
                     $filtro->where('nombre', 'like', "%$texto%")->orWhere('numero_parcela', 'like', "%$texto%");
                 }))->orderBy('id')->paginate($porPagina, ['id', 'nombre', 'numero_parcela'], page: $pagina);
-            $sectores = $this->sectores($parcelas->getCollection()->pluck('id')->all(), $cultivos);
+            $sectores = $this->sectores($parcelas->getCollection()->pluck('id')->all(), $cultivos, $tratamiento->tipo_id);
 
             $parcelas->through(function (Parcela $parcela) use ($sectores): array {
                 $todos = $sectores[$parcela->id] ?? [];
 
                 return [
                     'id' => $parcela->id, 'nombre' => $parcela->nombre, 'numero_parcela' => $parcela->numero_parcela,
-                    'sectores' => $todos,
+                    'sectores' => array_map(fn (array $sector) => array_intersect_key($sector,
+                        array_flip(['id', 'numero_sector', 'plantado', 'compatible'])), $todos),
                     'cobertura_completa' => $todos !== [] && ! in_array(false, array_column($todos, 'compatible'), true),
                 ];
             });
@@ -66,7 +70,19 @@ class PrepararAplicacionInventario
         if ($bloquear) {
             Producto::whereKey($receta->pluck('producto_id')->all())->orderBy('id')->lockForUpdate()->get(['id']);
         }
-        $territorio = $this->sectores(array_column($datos['parcelas'], 'parcela_id'), $this->cultivos($tratamiento, $bloquear), $bloquear);
+        $idsParcelas = array_unique(array_map('intval', array_column($datos['parcelas'], 'parcela_id')));
+        sort($idsParcelas);
+        $consultaParcelas = Parcela::whereKey($idsParcelas)->orderBy('id');
+        if ($bloquear) {
+            $consultaParcelas->lockForUpdate();
+        }
+        $parcelasActivas = $consultaParcelas->get(['id', 'activo'])->keyBy('id');
+        foreach ($datos['parcelas'] as $indice => $entrada) {
+            if (! ($parcelasActivas[(int) $entrada['parcela_id']]->activo ?? false)) {
+                throw ValidationException::withMessages(["parcelas.$indice.parcela_id" => 'La parcela no está activa.']);
+            }
+        }
+        $territorio = $this->sectores($idsParcelas, $this->cultivos($tratamiento, $bloquear), $tratamiento->tipo_id, $bloquear);
         $agua = BigDecimal::zero()->toScale(6);
         $totales = $parcelas = [];
         foreach ($datos['parcelas'] as $indice => $entrada) {
@@ -86,9 +102,14 @@ class PrepararAplicacionInventario
                 $totales[$id] = ($totales[$id] ?? BigDecimal::zero())->plus($cantidad);
                 $consumos[] = ['producto_id' => $id, 'cantidad' => (string) $cantidad];
             }
+            $porSector = collect($todos)->keyBy('id');
             $parcelas[] = [
                 'parcela_id' => $parcela, 'cobertura' => $entrada['cobertura'], 'litros_agua' => (string) $litros,
                 'sectores_ids' => $elegidos, 'consumos' => $consumos,
+                'variedades_por_sector' => array_map(fn (int $id) => [
+                    'sector_id' => $id, 'cultivo_id' => $porSector[$id]['cultivo_id'],
+                    'nombre' => $porSector[$id]['cultivo_nombre'],
+                ], $elegidos),
             ];
         }
 
@@ -189,32 +210,40 @@ class PrepararAplicacionInventario
 
     private function cultivos(Tratamiento $tratamiento, bool $bloquear = false): array
     {
-        $query = $tratamiento->cultivos()->orderBy('cultivos.id');
+        $query = DB::table('cultivo_tratamiento')->where('tratamiento_id', $tratamiento->id)->orderBy('cultivo_id');
         if ($bloquear) {
             $query->sharedLock();
         }
 
-        return $query->pluck('cultivos.id')->all();
+        return $query->pluck('cultivo_id')->all();
     }
 
-    private function sectores(array $parcelas, array $cultivos, bool $bloquear = false): array
+    private function sectores(array $parcelas, array $cultivos, int $tipoId, bool $bloquear = false): array
     {
         $query = Sector::whereIn('parcela_id', $parcelas)->orderBy('id');
         if ($bloquear) {
             $query->lockForUpdate();
         }
-        $sectores = $query->get(['id', 'parcela_id', 'numero_sector']);
+        $sectores = $query->get(['id', 'parcela_id', 'numero_sector', 'activo']);
         $consulta = DB::table('cultivo_sector')->whereIn('sector_id', $sectores->modelKeys())->orderBy('sector_id')->orderBy('cultivo_id');
         if ($bloquear) {
             $consulta->sharedLock();
         }
         $plantaciones = $consulta->get(['sector_id', 'cultivo_id'])->groupBy('sector_id');
+        $consultaCultivos = Cultivo::whereKey($plantaciones->flatten(1)->pluck('cultivo_id')->unique()->all())->orderBy('id');
+        if ($bloquear) {
+            $consultaCultivos->sharedLock();
+        }
+        $variedades = $consultaCultivos->get(['id', 'nombre', 'tipo_id'])->keyBy('id');
         $territorio = [];
         foreach ($sectores as $sector) {
             $plantado = $plantaciones->get($sector->id, collect())->pluck('cultivo_id')->all();
+            $variedad = count($plantado) === 1 ? ($variedades[$plantado[0]] ?? null) : null;
             $territorio[$sector->parcela_id][] = [
                 'id' => $sector->id, 'numero_sector' => $sector->numero_sector, 'plantado' => $plantado !== [],
-                'compatible' => array_intersect($plantado, $cultivos) !== [],
+                'compatible' => $sector->activo && $variedad !== null && (int) $variedad->tipo_id === $tipoId
+                    && in_array($variedad->id, $cultivos, true),
+                'cultivo_id' => $variedad?->id, 'cultivo_nombre' => $variedad?->nombre,
             ];
         }
 

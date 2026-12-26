@@ -26,6 +26,62 @@ class InventoryApplicationsTest extends TestCase
 
     private const API = '/api/v2';
 
+    public function test_registration_copies_each_variety_and_rejects_inactive_or_incompatible_territory(): void
+    {
+        [$admin, $worker, $input, $parcelas] = $this->fixtures();
+        $this->travelTo(CarbonImmutable::parse('2025-08-03T10:00:00+02:00'));
+        $this->actingAs($admin, 'api');
+        $tratamiento = $this->postJson(self::API.'/tratamientos', $input)->assertCreated()->json('data.id');
+        $this->travelTo(CarbonImmutable::parse('2025-08-03T11:00:00+02:00'));
+        $this->actingAs($worker, 'api');
+        $datos = ['tratamiento_id' => $tratamiento, 'fecha_realizacion' => '2025-08-03',
+            'realizada_en' => '2025-08-03T10:30:00+02:00', 'parcelas' => $parcelas];
+        $previa = $this->postJson(self::API.'/aplicaciones/previsualizar', $datos)->assertOk()->json('data');
+        $this->assertCount(2, $previa['parcelas']);
+        $this->assertCount(2, $previa['parcelas'][0]['variedades_por_sector']);
+        $this->assertSame($input['cultivos'][0], $previa['parcelas'][0]['variedades_por_sector'][0]['cultivo_id']);
+
+        $sector = Sector::findOrFail($parcelas[0]['sectores_ids'][0]);
+        DB::table('sectors')->where('id', $sector->id)->update(['activo' => false]);
+        $this->postJson(self::API.'/aplicaciones', $datos)->assertUnprocessable()
+            ->assertJsonValidationErrors('parcelas.0.sectores_ids');
+        DB::table('sectors')->where('id', $sector->id)->update(['activo' => true]);
+        $plot = Parcela::findOrFail($parcelas[1]['parcela_id']);
+        DB::table('parcelas')->where('id', $plot->id)->update(['activo' => false]);
+        $this->postJson(self::API.'/aplicaciones', $datos)->assertUnprocessable()
+            ->assertJsonValidationErrors('parcelas.1.parcela_id');
+        $this->getJson(self::API."/tratamientos/$tratamiento/parcelas-elegibles?fecha_realizacion=2025-08-03&realizada_en=2025-08-03T10:30:00%2B02:00")
+            ->assertOk()->assertJsonPath('pagination.total', 1);
+        DB::table('parcelas')->where('id', $plot->id)->update(['activo' => true]);
+
+        $incompatible = Cultivo::factory()->create(['tipo_id' => $input['tipo_id']]);
+        $sector->cultivos()->detach();
+        $sector->cultivos()->attach($incompatible);
+        $this->postJson(self::API.'/aplicaciones', $datos)->assertUnprocessable()
+            ->assertJsonValidationErrors('parcelas.0.sectores_ids');
+        $sector->cultivos()->detach();
+        $otroTipo = Tipo::factory()->create();
+        $tipoIncompatible = Cultivo::factory()->create(['tipo_id' => $otroTipo->id]);
+        DB::table('cultivo_tratamiento')->insert([
+            'tratamiento_id' => $tratamiento, 'cultivo_id' => $tipoIncompatible->id,
+        ]);
+        $sector->cultivos()->attach($tipoIncompatible);
+        $this->postJson(self::API.'/aplicaciones', $datos)->assertUnprocessable()
+            ->assertJsonValidationErrors('parcelas.0.sectores_ids');
+        $sector->cultivos()->detach();
+        $sector->cultivos()->attach($input['cultivos'][0]);
+
+        $guardada = $this->postJson(self::API.'/aplicaciones', $datos)->assertCreated()->json('data');
+        $this->assertSame($previa['parcelas'][0]['variedades_por_sector'], $guardada['parcelas'][0]['variedades_por_sector']);
+        $this->assertSame($previa['parcelas'][1]['variedades_por_sector'], $guardada['parcelas'][1]['variedades_por_sector']);
+        $nombre = $guardada['parcelas'][0]['variedades_por_sector'][0]['nombre'];
+        $sector->cultivos()->detach();
+        Cultivo::whereKey($input['cultivos'][0])->update(['nombre' => 'Variedad renombrada']);
+        $this->getJson(self::API.'/aplicaciones/'.$guardada['id'])->assertOk()
+            ->assertJsonPath('data.parcelas.0.variedades_por_sector.0.nombre', $nombre);
+        $this->assertDatabaseCount('aplicaciones_inventario', 1);
+    }
+
     protected function beforeRefreshingDatabase(): void
     {
         $db = DB::connection();

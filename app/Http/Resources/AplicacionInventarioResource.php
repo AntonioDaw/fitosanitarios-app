@@ -29,6 +29,10 @@ class AplicacionInventarioResource extends JsonResource
 
                     return ['consumo_id' => $consumo->id, 'producto_id' => $consumo->producto_id, 'cantidad' => $consumo->cantidad];
                 })->values(),
+                'variedades_por_sector' => $parcela->sectores->map(fn ($sector) => [
+                    'sector_id' => $sector->sector_id, 'cultivo_id' => $sector->cultivo_id_registrado,
+                    'nombre' => $sector->cultivo_nombre_registrado,
+                ])->values(),
             ];
         })->values();
 

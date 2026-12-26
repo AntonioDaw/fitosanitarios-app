@@ -115,6 +115,56 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame(0, DB::table('movimientos_inventario')->where('producto_id', $producto->id)->count());
     }
 
+    public function test_registration_rechecks_locked_territory_and_catalog_snapshot(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $version = TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'estado' => true]);
+        $version->productos()->create([
+            'producto_id' => $producto->id, 'nombre_producto' => $producto->nombre,
+            'unidad_base' => 'l', 'dosis_por_litro' => '1.000000',
+        ]);
+        $cultivo = Cultivo::factory()->create(['tipo_id' => $version->tratamiento->tipo_id]);
+        $version->tratamiento->cultivos()->attach($cultivo);
+        $parcela = Parcela::factory()->create();
+        $sector = $parcela->sectors()->create(['numero_sector' => 1]);
+        $sector->cultivos()->attach($cultivo);
+        $realizada = now('Europe/Madrid')->subMinute();
+        $datos = [
+            'tratamiento_id' => $version->tratamiento_id,
+            'fecha_realizacion' => $realizada->toDateString(),
+            'realizada_en' => $realizada->format('Y-m-d\TH:i:sP'),
+            'parcelas' => [['parcela_id' => $parcela->id, 'cobertura' => 'completa',
+                'sectores_ids' => [$sector->id], 'litros_agua' => '1000']],
+        ];
+        $peticion = ['POST', '/api/v2/aplicaciones', $datos];
+
+        $parcelaBloqueada = $this->runConcurrently($admin, 'parcelas', $parcela->id, [$peticion],
+            beforeRelease: fn () => DB::table('parcelas')->where('id', $parcela->id)->update(['activo' => false]));
+        $this->assertSame(422, $parcelaBloqueada[0]['status']);
+        DB::table('parcelas')->where('id', $parcela->id)->update(['activo' => true]);
+
+        $sectorBloqueado = $this->runConcurrently($admin, 'sectors', $sector->id, [$peticion],
+            beforeRelease: fn () => DB::table('sectors')->where('id', $sector->id)->update(['activo' => false]));
+        $this->assertSame(422, $sectorBloqueado[0]['status']);
+        DB::table('sectors')->where('id', $sector->id)->update(['activo' => true]);
+
+        $this->actingAs($admin, 'api');
+        $previa = $this->postJson('/api/v2/aplicaciones/previsualizar', $datos)->assertOk()->json('data');
+        $nombre = 'Variedad renombrada con el cultivo bloqueado';
+        $aplicacionesAntes = DB::table('aplicaciones_inventario')->count();
+        $cambio = $this->runConcurrently($admin, 'cultivos', $cultivo->id, [[
+            'POST', '/api/v2/aplicaciones', $datos + ['huella_previsualizacion' => $previa['huella_previsualizacion']],
+        ]], beforeRelease: fn () => DB::table('cultivos')->where('id', $cultivo->id)->update(['nombre' => $nombre]));
+        $this->assertSame(409, $cambio[0]['status']);
+        $this->assertSame('PREVISUALIZACION_DESACTUALIZADA', $cambio[0]['body']['code']);
+        $this->assertDatabaseCount('aplicaciones_inventario', $aplicacionesAntes);
+
+        $nueva = $this->postJson('/api/v2/aplicaciones/previsualizar', $datos)->assertOk()->json('data');
+        $this->postJson('/api/v2/aplicaciones', $datos + ['huella_previsualizacion' => $nueva['huella_previsualizacion']])
+            ->assertCreated()->assertJsonPath('data.parcelas.0.variedades_por_sector.0.nombre', $nombre);
+    }
+
     public function test_same_application_has_one_approval_and_one_compensating_annulment_under_contention(): void
     {
         [$admin, $producto, [$id]] = $this->inventarioAplicaciones([['0.5', '2'], ['1', '7']], ['1000']);
@@ -238,10 +288,13 @@ class MySqlIntegrityTest extends TestCase
         $parcela = Parcela::factory()->create();
         $sector = $parcela->sectors()->create(['numero_sector' => 1]);
         $sector->cultivos()->attach($cultivo);
+        // Una receta creada el día anterior evita la carrera entre publicación y vigencia civil.
+        $this->travelTo(now('Europe/Madrid')->subDay()->setTime(12, 0));
         $version = $this->postJson('/api/v2/tratamientos', [
             'tipo_id' => $cultivo->tipo_id, 'descripcion' => 'Prueba de aprobaciones', 'cultivos' => [$cultivo->id],
             'productos' => [['producto_id' => $producto->id, 'dosis_por_litro' => '1']],
         ])->assertCreated()->json('data');
+        $this->travelBack();
         $fecha = now('Europe/Madrid')->toDateString();
         $proveedor = $this->provider('INVENTARIO-'.$producto->id);
         foreach ($recepciones as $indice => [$cantidad, $valor]) {
@@ -326,7 +379,8 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame(1, User::where('role', 'admin')->where('activo', true)->count());
     }
 
-    private function runConcurrently(User $actor, string $table, int $id, array $requests, ?string $otraTabla = null): array
+    private function runConcurrently(User $actor, string $table, int $id, array $requests,
+        ?string $otraTabla = null, ?callable $beforeRelease = null): array
     {
         $guard = auth('api');
         $this->assertInstanceOf(JWTGuard::class, $guard);
@@ -337,7 +391,7 @@ class MySqlIntegrityTest extends TestCase
         $processes = [];
 
         try {
-            DB::transaction(function () use ($tokens, $table, $id, $requests, $otraTabla, &$processes): void {
+            DB::transaction(function () use ($tokens, $table, $id, $requests, $otraTabla, $beforeRelease, &$processes): void {
                 DB::table($table)->where('id', $id)->lockForUpdate()->first();
                 foreach ($requests as $indice => $peticion) {
                     [$method, $uri, $data] = $peticion;
@@ -361,6 +415,10 @@ class MySqlIntegrityTest extends TestCase
                         [$table, $otraTabla ?? $table, 'RECORD']
                     );
                     if ((int) $waiters->waiting === count($requests)) {
+                        if ($beforeRelease !== null) {
+                            $beforeRelease();
+                        }
+
                         return;
                     }
                     foreach ($processes as $process) {

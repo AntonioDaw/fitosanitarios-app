@@ -28,7 +28,7 @@ class TerritorySchemaTest extends TestCase
         }
     }
 
-    public function test_existing_applications_remain_unknown_and_operational_rows_start_active(): void
+    public function test_new_demo_applications_have_snapshots_and_operational_rows_start_active(): void
     {
         $this->seed(InventarioDemoSeeder::class);
 
@@ -36,7 +36,7 @@ class TerritorySchemaTest extends TestCase
         $this->assertSame(0, DB::table('sectors')->where('activo', false)->count());
         $this->assertSame(0, DB::table('cambios_estado_territorio')->count());
         $this->assertSame(0, DB::table('aplicacion_inventario_sectores')
-            ->whereNotNull('cultivo_id_registrado')->orWhereNotNull('cultivo_nombre_registrado')->count());
+            ->whereNull('cultivo_id_registrado')->orWhereNull('cultivo_nombre_registrado')->count());
         $this->assertGreaterThan(0, DB::table('aplicacion_inventario_sectores')->count());
         $this->assertDatabaseCount('movimientos_inventario', 15);
     }
@@ -84,6 +84,7 @@ class TerritorySchemaTest extends TestCase
         $this->rejected(fn () => DB::table('aplicacion_inventario_sectores')->insert($row + [
             'cultivo_nombre_registrado' => $crop->nombre,
         ]));
+        $this->rejected(fn () => DB::table('aplicacion_inventario_sectores')->insert($row));
         $id = DB::table('aplicacion_inventario_sectores')->insertGetId($row + [
             'cultivo_id_registrado' => $crop->id,
             'cultivo_nombre_registrado' => $crop->nombre,

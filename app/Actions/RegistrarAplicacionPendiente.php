@@ -41,9 +41,11 @@ class RegistrarAplicacionPendiente
                 $parcela = $aplicacion->parcelas()->create([
                     'parcela_id' => $entrada['parcela_id'], 'cobertura' => $entrada['cobertura'], 'litros_agua' => $entrada['litros_agua'],
                 ]);
-                $parcela->sectores()->createMany(array_map(fn ($sector) => [
-                    'parcela_id' => $parcela->parcela_id, 'sector_id' => $sector,
-                ], $entrada['sectores_ids']));
+                $parcela->sectores()->createMany(array_map(fn ($variedad) => [
+                    'parcela_id' => $parcela->parcela_id, 'sector_id' => $variedad['sector_id'],
+                    'cultivo_id_registrado' => $variedad['cultivo_id'],
+                    'cultivo_nombre_registrado' => $variedad['nombre'],
+                ], $entrada['variedades_por_sector']));
                 $parcela->consumos()->createMany(array_map(fn ($consumo) => $consumo + [
                     'aplicacion_id' => $aplicacion->id, 'aplicacion_producto_id' => $lineas[$consumo['producto_id']]->id,
                 ], $entrada['consumos']));

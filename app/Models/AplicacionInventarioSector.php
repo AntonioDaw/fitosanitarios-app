@@ -16,6 +16,8 @@ class AplicacionInventarioSector extends Model
         'aplicacion_parcela_id',
         'parcela_id',
         'sector_id',
+        'cultivo_id_registrado',
+        'cultivo_nombre_registrado',
     ];
 
     /** @return BelongsTo<AplicacionInventarioParcela, $this> */

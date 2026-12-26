@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -10,6 +11,42 @@ use Tests\TestCase;
 
 class TerritoryMigrationPreflightTest extends TestCase
 {
+    public function test_new_insert_rule_preserves_old_unknown_snapshots(): void
+    {
+        if (! app()->environment('testing')) {
+            throw new LogicException('La prueba histórica solo usa una base descartable.');
+        }
+        config(['database.connections.territory_history' => [
+            'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true,
+        ]]);
+        $original = DB::getDefaultConnection();
+        try {
+            DB::setDefaultConnection('territory_history');
+            Schema::create('aplicacion_inventario_sectores', function (Blueprint $table): void {
+                $table->id();
+                $table->unsignedBigInteger('cultivo_id_registrado')->nullable();
+                $table->string('cultivo_nombre_registrado')->nullable();
+            });
+            DB::table('aplicacion_inventario_sectores')->insert(['cultivo_id_registrado' => null,
+                'cultivo_nombre_registrado' => null]);
+            $migration = require database_path('migrations/2026_12_26_000001_require_new_application_variety.php');
+            $migration->up();
+            $this->assertDatabaseHas('aplicacion_inventario_sectores', [
+                'id' => 1, 'cultivo_id_registrado' => null, 'cultivo_nombre_registrado' => null,
+            ], 'territory_history');
+            try {
+                DB::table('aplicacion_inventario_sectores')->insert(['cultivo_id_registrado' => null,
+                    'cultivo_nombre_registrado' => null]);
+                $this->fail('La nueva inserción aceptó una variedad desconocida.');
+            } catch (QueryException) {
+                $this->assertDatabaseCount('aplicacion_inventario_sectores', 1, 'territory_history');
+            }
+        } finally {
+            DB::setDefaultConnection($original);
+            DB::disconnect('territory_history');
+        }
+    }
+
     public function test_duplicate_varieties_stop_migration_before_any_schema_change(): void
     {
         if (! app()->environment('testing')) {
