@@ -23,6 +23,11 @@ class SectorResource extends JsonResource
             'parcela_nombre' => $this->parcela->nombre,
             'parcela_id' => $this->parcela_id,
             'esta_plantado' => $this->cultivos_exists,
+            'activo' => (bool) $this->activo,
+            'disponible' => (bool) ($this->activo && $this->parcela->activo),
+            'cultivo_actual' => $this->cultivos->count() === 1 ? $this->cultivos->map->only(['id', 'nombre'])->first() : null,
+            'cultivo_ambiguo' => $this->cultivos->count() > 1,
+            'ultimo_cambio_estado' => $this->ultimoCambio ? new CambioEstadoTerritorioResource($this->ultimoCambio) : null,
         ];
     }
 }

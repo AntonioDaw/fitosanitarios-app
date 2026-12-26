@@ -51,6 +51,41 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame(['1.30', '2.30'], DB::table('partidas_inventario')->orderBy('valor_disponible')->pluck('valor_disponible')->all());
     }
 
+    public function test_concurrent_deactivations_write_exactly_one_audit_event(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $parcela = Parcela::factory()->create();
+        $sector = $parcela->sectors()->create(['numero_sector' => 1]);
+        $sector->cultivos()->attach(Cultivo::factory()->create());
+        $request = ['POST', "/api/parcelas/{$parcela->id}/desactivar", ['motivo' => 'Descanso']];
+
+        $respuestas = $this->runConcurrently($admin, 'parcelas', $parcela->id, [$request, $request]);
+        $this->assertEstados([200, 409], $respuestas);
+        $this->assertDatabaseHas('parcelas', ['id' => $parcela->id, 'activo' => false]);
+        $this->assertDatabaseHas('sectors', ['id' => $sector->id, 'activo' => true]);
+        $this->assertDatabaseHas('cultivo_sector', ['sector_id' => $sector->id]);
+        $this->assertSame(1, DB::table('cambios_estado_territorio')->where('parcela_id', $parcela->id)->count());
+    }
+
+    public function test_planting_and_deactivation_serialize_on_the_parcel(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $parcela = Parcela::factory()->create();
+        $sector = $parcela->sectors()->create(['numero_sector' => 1]);
+        $cultivo = Cultivo::factory()->create();
+        $respuestas = $this->runConcurrently($admin, 'parcelas', $parcela->id, [
+            ['POST', "/api/parcelas/{$parcela->id}/desactivar", ['motivo' => 'Descanso']],
+            ['POST', "/api/cultivos/plantar/{$cultivo->id}", ['sector_id' => $sector->id]],
+        ]);
+
+        $this->assertSame(200, $respuestas[0]['status']);
+        $this->assertContains($respuestas[1]['status'], [200, 409]);
+        $this->assertDatabaseHas('parcelas', ['id' => $parcela->id, 'activo' => false]);
+        $this->assertSame($respuestas[1]['status'] === 200 ? 1 : 0,
+            DB::table('cultivo_sector')->where('sector_id', $sector->id)->count());
+        $this->assertSame(1, DB::table('cambios_estado_territorio')->where('parcela_id', $parcela->id)->count());
+    }
+
     /** Retiene una fila hasta observar en InnoDB que todos los procesos están esperando su bloqueo. */
     public function test_concurrent_publications_do_not_overwrite_the_same_expected_recipe(): void
     {

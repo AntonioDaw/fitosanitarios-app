@@ -8,9 +8,11 @@ use App\Http\Requests\PlantacionRequest;
 use App\Http\Requests\TipoFiltroRequest;
 use App\Http\Resources\CultivoResource;
 use App\Models\Cultivo;
+use App\Models\Parcela;
 use App\Models\Sector;
 use App\Traits\ApiResponser;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class CultivoController extends Controller
@@ -118,18 +120,18 @@ class CultivoController extends Controller
 
     public function plantarSector(PlantacionRequest $request, $cultivoId)
     {
-        $cultivo = Cultivo::findOrFail($cultivoId);
-        $sector = Sector::findOrFail($request->validated('sector_id'));
-
-        // Verifica si el sector ya tiene cultivo
-        if ($sector->cultivos()->exists()) {
-            return response()->json(['message' => 'El sector ya tiene un cultivo plantado'], 400);
-        }
-        if ($cultivo->sectores()->where('sectors.id', $sector->id)->exists()) {
-            return response()->json(['message' => 'Este cultivo ya está plantado en ese sector'], 400);
-        }
-
-        $cultivo->sectores()->attach($sector->id);
+        DB::transaction(function () use ($request, $cultivoId): void {
+            $sectorId = $request->validated('sector_id');
+            $parcelaId = Sector::whereKey($sectorId)->value('parcela_id');
+            abort_if($parcelaId === null, 404);
+            $parcela = Parcela::whereKey($parcelaId)->lockForUpdate()->firstOrFail();
+            $sector = Sector::whereKey($sectorId)->lockForUpdate()->firstOrFail();
+            abort_if($sector->parcela_id !== $parcela->id || ! $parcela->activo || ! $sector->activo,
+                409, 'El sector no está disponible.');
+            $cultivo = Cultivo::findOrFail($cultivoId);
+            abort_if($sector->cultivos()->exists(), 409, 'El sector ya tiene un cultivo plantado.');
+            $cultivo->sectores()->attach($sector->id);
+        }, 3);
 
         return response()->json(['message' => 'Cultivo plantado correctamente']);
     }

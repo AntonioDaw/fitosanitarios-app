@@ -92,9 +92,12 @@ Route::middleware(['auth:api', CuentaActiva::class])->group(function () {
     Route::get('/parcelas', [ParcelaController::class, 'index'])->name('api.parcelas.index');
     Route::get('/parcelas/{id}', [ParcelaController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
+        Route::get('/parcelas/{id}/cambios-estado', [ParcelaController::class, 'cambiosEstado'])->whereNumber('id');
+        Route::post('/parcelas/{id}/desactivar', [ParcelaController::class, 'desactivar'])->whereNumber('id')->name('territorio.parcelas.desactivar');
+        Route::post('/parcelas/{id}/reactivar', [ParcelaController::class, 'reactivar'])->whereNumber('id')->name('territorio.parcelas.reactivar');
         Route::post('/parcelas', [ParcelaController::class, 'store']);
         Route::put('/parcelas/{parcela}', [ParcelaController::class, 'update'])->whereNumber('parcela');
-        Route::delete('/parcelas/{id}', [ParcelaController::class, 'delete'])->whereNumber('id');
+        Route::delete('/parcelas/{id}', [ParcelaController::class, 'desactivar'])->whereNumber('id')->name('territorio.parcelas.delete.desactivar');
     });
 
     Route::get('/sectores', [SectorController::class, 'index']);
@@ -102,9 +105,12 @@ Route::middleware(['auth:api', CuentaActiva::class])->group(function () {
     Route::get('/sectores/tipo', [SectorController::class, 'sectoresCultivos']);
     Route::get('/sectores/{id}', [SectorController::class, 'show'])->whereNumber('id');
     Route::middleware(RoleMiddleware::class)->group(function () {
+        Route::get('/sectores/{id}/cambios-estado', [SectorController::class, 'cambiosEstado'])->whereNumber('id');
+        Route::post('/sectores/{id}/desactivar', [SectorController::class, 'desactivar'])->whereNumber('id')->name('territorio.sectores.desactivar');
+        Route::post('/sectores/{id}/reactivar', [SectorController::class, 'reactivar'])->whereNumber('id')->name('territorio.sectores.reactivar');
         Route::post('/sectores', [SectorController::class, 'store']);
         Route::put('/sectores/{sector}', [SectorController::class, 'update'])->whereNumber('sector');
-        Route::delete('/sectores/{sector}', [SectorController::class, 'delete'])->whereNumber('sector');
+        Route::delete('/sectores/{id}', [SectorController::class, 'desactivar'])->whereNumber('id')->name('territorio.sectores.delete.desactivar');
     });
     Route::get('/sectores/cultivos/{nombre}', [SectorController::class, 'sectoresCultivos']);
 

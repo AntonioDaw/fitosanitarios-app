@@ -37,6 +37,7 @@ class CatalogListRequest extends PaginationRequest
             : parent::rules();
 
         return $rules + [
+            ...($this->routeIs('api.parcelas.index') ? ['estado' => ['sometimes', Rule::in(['activos', 'inactivos', 'todos'])]] : []),
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'sort_by' => ['sometimes', 'string', Rule::in($columns)],
             'sort_dir' => ['sometimes', 'string', Rule::in(['asc', 'desc'])],

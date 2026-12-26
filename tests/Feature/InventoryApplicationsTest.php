@@ -231,6 +231,8 @@ class InventoryApplicationsTest extends TestCase
         $this->getJson("$uri/$id")->assertForbidden();
         $this->getJson($uri)->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($admin, 'api');
+        $this->postJson('/api/parcelas/'.$parcelas[0]['parcela_id'].'/desactivar', ['motivo' => 'Descanso posterior'])
+            ->assertOk();
         $this->postJson("$uri/$id/rechazar", ['motivo' => 'Error de registro'])->assertOk()->assertJsonPath('data.estado', 'rechazada')
             ->assertJsonPath('data.rechazada_por', $admin->id);
         $this->postJson("$uri/$id/rechazar")->assertConflict();
@@ -302,6 +304,10 @@ class InventoryApplicationsTest extends TestCase
         $this->postJson("$uri/aprobar", ['modo' => 'fifo'])->assertForbidden();
         $this->postJson("$uri/anular", [])->assertForbidden();
         $this->actingAs($admin, 'api');
+        $this->postJson('/api/parcelas/'.$parcelas[0]['parcela_id'].'/desactivar', ['motivo' => 'Descanso de parcela'])
+            ->assertOk();
+        $this->postJson('/api/sectores/'.$parcelas[1]['sectores_ids'][0].'/desactivar', ['motivo' => 'Descanso de sector'])
+            ->assertOk();
         $vencido = $this->recepcion($liquido, 'VENCIDO', '1', '99', caducidad: now('Europe/Madrid')->subDay()->toDateString());
         $primera = $this->recepcion($liquido, 'LOTE A', '0.500000', '1');
         $segunda = $this->recepcion($liquido, 'LOTE A', '3', '0.02');
