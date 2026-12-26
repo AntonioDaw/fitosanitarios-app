@@ -143,8 +143,8 @@ jobs:
         run: php artisan migrate --force --no-interaction
       - name: MySQL integrity and concurrency
         run: ./vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Integration/MySqlIntegrityTest.php
-      - name: MySQL inventory regression
-        run: ./vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest' tests/Feature
+      - name: MySQL inventory and territory regression
+        run: ./vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest|TerritorySchemaTest' tests/Feature
       - name: Seed and verify isolated MySQL
         run: |
           export INVENTORY_DEMO_PASSWORD_FILE="$(mktemp)"

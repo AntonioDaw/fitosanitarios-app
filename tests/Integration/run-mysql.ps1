@@ -78,7 +78,7 @@ try {
     Invoke-TestDocker @runArgs php artisan migrate --force --no-interaction
     if ($Inventory) {
         $runArgs = $runArgs[0..($runArgs.Count - 2)] + @('-e', 'INVENTORY_DEMO_PASSWORD_FILE=/tmp/demo-password', $BackendImage)
-        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest' tests/Feature
+        Invoke-TestDocker @runArgs vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --filter 'InventorySchemaTest|InventoryReceptionTest|InventoryApplicationsTest|InventoryMaintenanceTest|InventoryConsolidationTest|TerritorySchemaTest|TerritoryMigrationPreflightTest' tests/Feature
         Invoke-TestDocker @runArgs php artisan db:seed --class=DatabaseSeeder --force --no-interaction
         Invoke-TestDocker @runArgs php tests/Integration/verify-demo-seeder.php
     }
