@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CambiarEstadoTerritorio;
+use App\Actions\GestionarPlantacion;
 use App\Http\Requests\CambioEstadoTerritorioRequest;
 use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\SectorListRequest;
@@ -131,6 +132,11 @@ class SectorController extends Controller
             ->paginate($request->perPage(), page: $request->pageNumber());
 
         return $this->paginatedResponse(CambioEstadoTerritorioResource::collection($pagina), $pagina);
+    }
+
+    public function desplantar(int $id, GestionarPlantacion $plantacion)
+    {
+        return response()->json(['status' => 'success', 'data' => $plantacion->desplantar($id)]);
     }
 
     public function sectoresCultivos(TipoFiltroRequest $request)

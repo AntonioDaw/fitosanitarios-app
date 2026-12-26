@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\GestionarPlantacion;
 use App\Http\Requests\CatalogListRequest;
 use App\Http\Requests\CultivoRequest;
+use App\Http\Requests\PlantacionMultipleRequest;
 use App\Http\Requests\PlantacionRequest;
 use App\Http\Requests\TipoFiltroRequest;
 use App\Http\Resources\CultivoResource;
 use App\Models\Cultivo;
-use App\Models\Parcela;
-use App\Models\Sector;
 use App\Traits\ApiResponser;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -100,40 +101,36 @@ class CultivoController extends Controller
 
     public function delete($id)
     {
-        // Buscar el cultivo antes de eliminarlo
-        $cultivo = Cultivo::find($id);
+        $cultivo = DB::transaction(function () use ($id): Cultivo {
+            $cultivo = Cultivo::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($cultivo->sectores()->exists()) {
+                throw new HttpResponseException(response()->json([
+                    'code' => 'CULTIVO_PLANTADO', 'message' => 'Desplanta todos sus sectores antes de eliminar la variedad.',
+                ], 409));
+            }
+            $cultivo->delete();
 
-        // Verificar si el cultivo existe
-        if (! $cultivo) {
-            return $this->notFound('Cultivo no encontrado.');
-        }
+            return $cultivo;
+        }, 3);
 
-        // Eliminar el tipo
-        $cultivo->delete();
-
-        // Retornar la respuesta con el tipo eliminado
         return response()->json([
             'status' => 'success',
             'data' => $cultivo,
-        ], 200); // 200 OK
+        ], 200);
     }
 
-    public function plantarSector(PlantacionRequest $request, $cultivoId)
+    public function plantarSector(PlantacionRequest $request, int $cultivoId, GestionarPlantacion $plantacion)
     {
-        DB::transaction(function () use ($request, $cultivoId): void {
-            $sectorId = $request->validated('sector_id');
-            $parcelaId = Sector::whereKey($sectorId)->value('parcela_id');
-            abort_if($parcelaId === null, 404);
-            $parcela = Parcela::whereKey($parcelaId)->lockForUpdate()->firstOrFail();
-            $sector = Sector::whereKey($sectorId)->lockForUpdate()->firstOrFail();
-            abort_if($sector->parcela_id !== $parcela->id || ! $parcela->activo || ! $sector->activo,
-                409, 'El sector no está disponible.');
-            $cultivo = Cultivo::findOrFail($cultivoId);
-            abort_if($sector->cultivos()->exists(), 409, 'El sector ya tiene un cultivo plantado.');
-            $cultivo->sectores()->attach($sector->id);
-        }, 3);
+        $plantacion->plantarIndividual($cultivoId, (int) $request->validated('sector_id'));
 
         return response()->json(['message' => 'Cultivo plantado correctamente']);
+    }
+
+    public function plantarSectores(PlantacionMultipleRequest $request, int $id, GestionarPlantacion $plantacion)
+    {
+        $datos = $plantacion->plantar($id, (int) $request->validated('cultivo_id'), $request->validated('sector_ids'));
+
+        return response()->json(['status' => 'success', 'data' => $datos]);
     }
 
     public function cultivosTipo(TipoFiltroRequest $request)

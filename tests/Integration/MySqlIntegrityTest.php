@@ -86,6 +86,78 @@ class MySqlIntegrityTest extends TestCase
         $this->assertSame(1, DB::table('cambios_estado_territorio')->where('parcela_id', $parcela->id)->count());
     }
 
+    public function test_overlapping_multi_plantings_commit_only_one_complete_batch(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plot = Parcela::factory()->create();
+        $first = $plot->sectors()->create(['numero_sector' => 1]);
+        $shared = $plot->sectors()->create(['numero_sector' => 2]);
+        $last = $plot->sectors()->create(['numero_sector' => 3]);
+        $cropA = Cultivo::factory()->create();
+        $cropB = Cultivo::factory()->create();
+        $uri = "/api/parcelas/{$plot->id}/plantar-sectores";
+
+        $results = $this->runConcurrently($admin, 'parcelas', $plot->id, [
+            ['POST', $uri, ['cultivo_id' => $cropA->id, 'sector_ids' => [$first->id, $shared->id]]],
+            ['POST', $uri, ['cultivo_id' => $cropB->id, 'sector_ids' => [$shared->id, $last->id]]],
+        ]);
+        $this->assertEstados([200, 409], $results);
+        $winner = $results[0]['status'] === 200 ? $cropA : $cropB;
+        $expected = $results[0]['status'] === 200 ? [$first->id, $shared->id] : [$shared->id, $last->id];
+        $links = DB::table('cultivo_sector')->whereIn('sector_id', [$first->id, $shared->id, $last->id]);
+        $this->assertSame($expected, (clone $links)->orderBy('sector_id')->pluck('sector_id')->all());
+        $this->assertSame([$winner->id, $winner->id], (clone $links)->orderBy('sector_id')->pluck('cultivo_id')->all());
+    }
+
+    public function test_planting_and_unplanting_serialize_without_losing_other_links(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plot = Parcela::factory()->create();
+        $sector = $plot->sectors()->create(['numero_sector' => 1]);
+        $other = $plot->sectors()->create(['numero_sector' => 2]);
+        $oldCrop = Cultivo::factory()->create();
+        $newCrop = Cultivo::factory()->create();
+        $sector->cultivos()->attach($oldCrop);
+        $other->cultivos()->attach($oldCrop);
+
+        $results = $this->runConcurrently($admin, 'parcelas', $plot->id, [
+            ['POST', "/api/sectores/{$sector->id}/desplantar", []],
+            ['POST', "/api/parcelas/{$plot->id}/plantar-sectores", [
+                'cultivo_id' => $newCrop->id, 'sector_ids' => [$sector->id],
+            ]],
+        ]);
+        $this->assertSame(200, $results[0]['status']);
+        $this->assertContains($results[1]['status'], [200, 409]);
+        $this->assertDatabaseMissing('cultivo_sector', ['sector_id' => $sector->id, 'cultivo_id' => $oldCrop->id]);
+        $this->assertDatabaseHas('cultivo_sector', ['sector_id' => $other->id, 'cultivo_id' => $oldCrop->id]);
+        $this->assertSame($results[1]['status'] === 200 ? 1 : 0,
+            DB::table('cultivo_sector')->where('sector_id', $sector->id)->where('cultivo_id', $newCrop->id)->count());
+    }
+
+    public function test_catalog_deletion_cannot_cascade_a_new_planting(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plot = Parcela::factory()->create();
+        $sector = $plot->sectors()->create(['numero_sector' => 1]);
+        $crop = Cultivo::factory()->create();
+
+        $results = $this->runConcurrently($admin, 'cultivos', $crop->id, [
+            ['DELETE', "/api/cultivos/{$crop->id}", []],
+            ['POST', "/api/parcelas/{$plot->id}/plantar-sectores", [
+                'cultivo_id' => $crop->id, 'sector_ids' => [$sector->id],
+            ]],
+        ]);
+        if ($results[0]['status'] === 200) {
+            $this->assertContains($results[1]['status'], [404, 422]);
+            $this->assertDatabaseMissing('cultivos', ['id' => $crop->id]);
+            $this->assertDatabaseMissing('cultivo_sector', ['sector_id' => $sector->id]);
+        } else {
+            $this->assertSame(409, $results[0]['status']);
+            $this->assertSame(200, $results[1]['status']);
+            $this->assertDatabaseHas('cultivo_sector', ['sector_id' => $sector->id, 'cultivo_id' => $crop->id]);
+        }
+    }
+
     /** Retiene una fila hasta observar en InnoDB que todos los procesos están esperando su bloqueo. */
     public function test_concurrent_publications_do_not_overwrite_the_same_expected_recipe(): void
     {

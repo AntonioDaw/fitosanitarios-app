@@ -75,10 +75,18 @@ class InventoryApplicationsTest extends TestCase
         $this->assertSame($previa['parcelas'][0]['variedades_por_sector'], $guardada['parcelas'][0]['variedades_por_sector']);
         $this->assertSame($previa['parcelas'][1]['variedades_por_sector'], $guardada['parcelas'][1]['variedades_por_sector']);
         $nombre = $guardada['parcelas'][0]['variedades_por_sector'][0]['nombre'];
-        $sector->cultivos()->detach();
+        $consumos = DB::table('aplicacion_inventario_consumos')->where('aplicacion_id', $guardada['id'])->orderBy('id')->get()->toArray();
+        $movimientos = DB::table('movimientos_inventario')->count();
+        $this->actingAs($admin, 'api');
+        $this->postJson('/api/sectores/'.$sector->id.'/desplantar')->assertOk();
+        $nuevoCultivo = Cultivo::factory()->create(['tipo_id' => $input['tipo_id']]);
+        $this->postJson('/api/cultivos/plantar/'.$nuevoCultivo->id, ['sector_id' => $sector->id])->assertOk();
         Cultivo::whereKey($input['cultivos'][0])->update(['nombre' => 'Variedad renombrada']);
+        $this->actingAs($worker, 'api');
         $this->getJson(self::API.'/aplicaciones/'.$guardada['id'])->assertOk()
             ->assertJsonPath('data.parcelas.0.variedades_por_sector.0.nombre', $nombre);
+        $this->assertEquals($consumos, DB::table('aplicacion_inventario_consumos')->where('aplicacion_id', $guardada['id'])->orderBy('id')->get()->toArray());
+        $this->assertSame($movimientos, DB::table('movimientos_inventario')->count());
         $this->assertDatabaseCount('aplicaciones_inventario', 1);
     }
 
