@@ -7,6 +7,9 @@ use App\Http\Requests\ProductoRequest;
 use App\Http\Resources\ProductoResource;
 use App\Models\Producto;
 use App\Traits\ApiResponser;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class ProductoController extends Controller
 {
@@ -70,7 +73,7 @@ class ProductoController extends Controller
     }
 
     // Actualizar producto
-    public function update(ProductoRequest $request, $id)
+    public function update(ProductoRequest $request, $id): JsonResponse
     {
         if (! ctype_digit((string) $id)) {
             return response()->json([
@@ -78,33 +81,39 @@ class ProductoController extends Controller
                 'message' => 'ID inválido',
             ], 400);
         }
-        $producto = Producto::find($id);
 
-        if (! $producto) {
-            return $this->notFound('Producto no encontrado');
-        }
+        return DB::transaction(function () use ($request, $id) {
+            // La clasificación y las operaciones de inventario se coordinan en esta misma fila.
+            $producto = Producto::lockForUpdate()->find($id);
+            if (! $producto) {
+                return $this->notFound('Producto no encontrado');
+            }
 
-        $validated = $request->validated();
+            $producto->fill($request->validated());
+            if ($producto->unidad_base !== null && ! $producto->unidad_base->admitePresentacion($producto->presentacion)) {
+                return $request->validationResponse([
+                    'presentacion' => ['La presentación no coincide con la unidad guardada. Usa litros para líquidos y kilogramos para sólidos.'],
+                ]);
+            }
 
-        $producto->fill($validated);
+            if ($producto->isClean()) {
+                return response()->json([
+                    'status' => 'info',
+                    'message' => 'No se realizaron cambios.',
+                ]);
+            }
 
-        if ($producto->isClean()) {
+            $producto->save();
+
             return response()->json([
-                'status' => 'info',
-                'message' => 'No se realizaron cambios.',
-            ], 200);
-        }
-
-        $producto->save();
-
-        return response()->json([
-            'status' => 'success',
-            'data' => new ProductoResource($producto),
-        ], 200);
+                'status' => 'success',
+                'data' => new ProductoResource($producto),
+            ]);
+        }, attempts: 3);
     }
 
     // Eliminar producto
-    public function destroy($id)
+    public function destroy($id): JsonResponse
     {
         if (! ctype_digit((string) $id)) {
             return response()->json([
@@ -113,13 +122,23 @@ class ProductoController extends Controller
             ], 400);
         }
 
-        $producto = Producto::find($id);
+        try {
+            $eliminados = Producto::whereKey($id)->delete();
+        } catch (QueryException $error) {
+            // MySQL ER_ROW_IS_REFERENCED_2. Otros fallos de integridad también usan 23000.
+            if (($error->errorInfo[0] ?? null) !== '23000' || ($error->errorInfo[1] ?? null) !== 1451) {
+                throw $error;
+            }
 
-        if (! $producto) {
-            return $this->notFound('Producto no encontrado');
+            return response()->json([
+                'code' => 'PRODUCTO_REFERENCIADO',
+                'message' => 'No se puede eliminar el producto porque está vinculado al inventario o a una receta.',
+            ], 409);
         }
 
-        $producto->delete();
+        if ($eliminados === 0) {
+            return $this->notFound('Producto no encontrado');
+        }
 
         return response()->json([
             'status' => 'success',

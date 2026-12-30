@@ -39,7 +39,7 @@ class ProductoRequest extends ApiWriteRequest
             'uso' => [
                 'nullable',
                 'string',
-                'max:1000',
+                'max:255',
             ],
             'precio' => [
                 'required',
@@ -67,7 +67,7 @@ class ProductoRequest extends ApiWriteRequest
             'presentacion.in' => 'La presentación debe ser: polvo, grano o liquido.',
 
             'uso.string' => 'El uso debe ser texto.',
-            'uso.max' => 'El uso es demasiado largo (máx 1000).',
+            'uso.max' => 'El uso admite hasta 255 caracteres.',
 
             'precio.required' => 'El precio es obligatorio.',
             'precio.regex' => 'El precio debe ser un número válido con hasta dos decimales.',

@@ -48,7 +48,7 @@ class ProductoInventarioController extends Controller
 
     private function validarPresentacion(?string $presentacion, UnidadBaseInventario $unidad): void
     {
-        if ($presentacion !== null && (($presentacion === 'liquido') !== ($unidad === UnidadBaseInventario::Litros))) {
+        if (! $unidad->admitePresentacion($presentacion)) {
             throw ValidationException::withMessages(['unidad_base' => 'Usa litros para líquidos y kilogramos para presentaciones sólidas.']);
         }
     }

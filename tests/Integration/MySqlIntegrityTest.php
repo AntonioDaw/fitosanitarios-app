@@ -473,6 +473,66 @@ class MySqlIntegrityTest extends TestCase
         ])->assertConflict()->assertJsonPath('code', 'UNIDAD_BASE_EN_USO');
     }
 
+    public function test_incompatible_presentation_and_unit_writes_cannot_both_commit(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        foreach (['l', null] as $inicial) {
+            $producto = Producto::factory()->create(['unidad_base' => $inicial, 'presentacion' => null, 'uso' => null]);
+            $respuestas = $this->runConcurrently($admin, 'productos', $producto->id, [
+                ['PUT', "/api/productos/{$producto->id}", [
+                    'nombre' => $producto->nombre, 'sustancia_activa' => 'Prueba', 'precio' => '10',
+                    'presentacion' => 'liquido', 'uso' => 'Edición',
+                ]],
+                ['PATCH', "/api/v2/inventario/productos/{$producto->id}/unidad-base", ['unidad_base' => 'kg']],
+            ]);
+            $this->assertEstados([200, 422], $respuestas);
+            $editado = $respuestas[0]['status'] === 200;
+            $this->assertArrayHasKey($editado ? 'unidad_base' : 'presentacion', $respuestas[$editado ? 1 : 0]['body']['errors']);
+            $this->assertDatabaseHas('productos', [
+                'id' => $producto->id, 'unidad_base' => $editado ? $inicial : 'kg',
+                'presentacion' => $editado ? 'liquido' : null, 'uso' => $editado ? 'Edición' : null,
+            ]);
+        }
+    }
+
+    public function test_delete_observes_a_reference_committed_while_waiting_for_the_product(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $producto = Producto::factory()->create(['unidad_base' => 'kg', 'presentacion' => 'grano']);
+        $ruta = "/api/productos/{$producto->id}";
+        $respuestas = $this->runConcurrently($admin, 'productos', $producto->id, [
+            ['DELETE', $ruta, []],
+        ], beforeRelease: function () use ($producto) {
+            $producto->lotesInventario()->create(['numero_fabricacion' => 'ALTA-CONCURRENTE']);
+        });
+        $this->assertEstados([409], $respuestas);
+        $this->assertSame('PRODUCTO_REFERENCIADO', $respuestas[0]['body']['code']);
+        $this->assertModelExists($producto);
+        $this->assertDatabaseHas('lotes_inventario', ['producto_id' => $producto->id, 'numero_fabricacion' => 'ALTA-CONCURRENTE']);
+    }
+
+    public function test_delete_only_removes_unreferenced_products_and_preserves_recipe_history(): void
+    {
+        $this->actingAs($admin = User::factory()->create(['role' => 'admin']), 'api');
+        $libre = Producto::factory()->create();
+        $this->deleteJson("/api/productos/{$libre->id}")->assertOk();
+        $this->assertModelMissing($libre);
+        $this->deleteJson("/api/productos/{$libre->id}")->assertNotFound();
+
+        $producto = Producto::factory()->create(['unidad_base' => 'l', 'presentacion' => 'liquido']);
+        $version = TratamientoVersion::factory()->create(['actor_id' => $admin->id]);
+        $version->productos()->create([
+            'producto_id' => $producto->id, 'nombre_producto' => $producto->nombre,
+            'unidad_base' => 'l', 'dosis_por_litro' => '1.000000',
+        ]);
+        $this->deleteJson("/api/productos/{$producto->id}")->assertConflict()->assertExactJson([
+            'code' => 'PRODUCTO_REFERENCIADO',
+            'message' => 'No se puede eliminar el producto porque está vinculado al inventario o a una receta.',
+        ]);
+        $this->assertModelExists($producto);
+        $this->assertDatabaseHas('tratamiento_version_productos', ['producto_id' => $producto->id, 'version_id' => $version->id]);
+    }
+
     public function test_two_administrators_cannot_deactivate_each_other_concurrently(): void
     {
         User::where('role', 'admin')->update(['activo' => false]);
