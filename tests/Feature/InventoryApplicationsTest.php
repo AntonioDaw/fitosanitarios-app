@@ -10,6 +10,7 @@ use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\Sector;
 use App\Models\Tipo;
+use App\Models\Tratamiento;
 use App\Models\TratamientoVersion;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,71 @@ class InventoryApplicationsTest extends TestCase
     use RefreshDatabase;
 
     private const API = '/api/v2';
+
+    public function test_variety_links_survive_unplanting_renaming_and_finalization(): void
+    {
+        [$admin, $worker, $input] = $this->fixtures();
+        $cultivo = Cultivo::factory()->create(['tipo_id' => $input['tipo_id']]);
+        $input['cultivos'][] = $cultivo->id;
+        $ruta = "/api/cultivos/{$cultivo->id}";
+        $cambio = ['nombre' => 'Cambio parcial', 'tipo_id' => Tipo::factory()->create()->id];
+        $this->actingAs($admin, 'api');
+        $id = $this->postJson(self::API.'/tratamientos', $input)->assertCreated()->json('data.id');
+        $sector = Parcela::factory()->create()->sectors()->create(['numero_sector' => 1]);
+        $this->postJson("/api/cultivos/plantar/{$cultivo->id}", ['sector_id' => $sector->id])->assertOk();
+        $this->putJson($ruta, $cambio)->assertForbidden();
+        $this->deleteJson($ruta)->assertConflict()->assertJsonPath('code', 'CULTIVO_PLANTADO')
+            ->assertJsonPath('message', 'La variedad está plantada y vinculada a un tratamiento. Aunque la desplantes, no podrás eliminarla.');
+        $this->postJson("/api/sectores/{$sector->id}/desplantar")->assertOk();
+
+        foreach (['Activa', 'Finalizada'] as $nombre) {
+            if ($nombre === 'Finalizada') {
+                $this->travel(1)->second();
+                $this->postJson(self::API."/tratamientos/$id/finalizar")->assertOk()->assertJsonPath('data.estado', 2);
+            }
+            $this->actingAs($worker, 'api');
+            $this->putJson($ruta, $cambio)->assertForbidden();
+            $this->deleteJson($ruta)->assertForbidden();
+            $this->deleteJson('/api/tipos/'.$cultivo->tipo_id)->assertForbidden();
+            $this->actingAs($admin, 'api');
+            $this->putJson($ruta, $cambio)->assertConflict()->assertJsonPath('code', 'CULTIVO_VINCULADO_A_TRATAMIENTO');
+            $this->deleteJson($ruta)->assertConflict()->assertJsonPath('code', 'CULTIVO_VINCULADO_A_TRATAMIENTO');
+            $this->deleteJson('/api/tipos/'.$cultivo->tipo_id)->assertConflict()->assertJsonPath('code', 'CULTIVO_VINCULADO_A_TRATAMIENTO');
+            $this->assertDatabaseHas('cultivos', $cultivo->only('id', 'nombre', 'tipo_id'));
+            $datos = ['nombre' => $nombre, 'tipo_id' => (string) $cultivo->tipo_id];
+            $this->putJson($ruta, $datos)->assertOk()->assertJsonPath('data.nombre', $nombre);
+            $this->putJson($ruta, $datos)->assertOk()->assertJsonPath('status', 'info');
+            $cultivo->refresh();
+            $this->getJson(self::API."/tratamientos/$id")->assertOk()->assertJsonCount(2, 'data.cultivos')
+                ->assertJsonFragment(['id' => $cultivo->id, 'nombre' => $nombre]);
+        }
+
+        $segundo = $this->postJson(self::API.'/tratamientos', $input)->assertCreated()->json('data.id');
+        $this->deleteJson($ruta)->assertConflict();
+        $this->assertEqualsCanonicalizing([$id, $segundo], $cultivo->tratamientos()->pluck('tratamientos.id')->all());
+    }
+
+    public function test_only_unreferenced_varieties_can_change_type_or_be_removed(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']), 'api');
+        $libre = Cultivo::factory()->create();
+        $otro = Tipo::factory()->create();
+        $ruta = "/api/cultivos/{$libre->id}";
+        $this->putJson($ruta, ['nombre' => 'Libre', 'tipo_id' => $otro->id])->assertOk()
+            ->assertJsonPath('data.tipo_id', $otro->id)->assertJsonPath('data.nombre', 'Libre');
+        $this->deleteJson($ruta)->assertOk();
+        $this->assertModelMissing($libre);
+        $this->deleteJson('/api/tipos/'.$otro->id)->assertOk();
+
+        // Vínculo legado con tipos distintos y sin versiones de receta.
+        $vinculada = Cultivo::factory()->create();
+        $tratamiento = Tratamiento::create(['tipo_id' => $libre->tipo_id, 'descripcion' => 'Legado', 'estado' => 0]);
+        $tratamiento->cultivos()->attach($vinculada);
+        $this->deleteJson('/api/tipos/'.$vinculada->tipo_id)->assertConflict();
+        $this->deleteJson('/api/tipos/'.$tratamiento->tipo_id)->assertConflict();
+        $this->deleteJson('/api/cultivos/'.$vinculada->id)->assertConflict();
+        $this->assertDatabaseHas('cultivo_tratamiento', ['cultivo_id' => $vinculada->id, 'tratamiento_id' => $tratamiento->id]);
+    }
 
     public function test_registration_copies_each_variety_and_rejects_inactive_or_incompatible_territory(): void
     {

@@ -77,26 +77,33 @@ class CultivoController extends Controller
     public function update(CultivoRequest $request, Cultivo $cultivo)
     {
         $validated = $request->validated();
+        $validated['tipo_id'] = (int) $validated['tipo_id'];
 
-        $cultivo->fill($validated);
+        return DB::transaction(function () use ($cultivo, $validated) {
+            // El modelo de ruta puede haber cambiado mientras esperábamos al alta de un tratamiento.
+            $actual = Cultivo::whereKey($cultivo->getKey())->lockForUpdate()->firstOrFail();
+            $actual->fill($validated);
+            if ($actual->isClean()) {
+                return response()->json([
+                    'status' => 'info',
+                    'message' => 'No hay cambios que actualizar.',
+                ]);
+            }
+            if (Gate::denies('update', $actual)) {
+                return response()->json([
+                    'message' => 'No se puede modificar un cultivo que ya está plantado en un sector.',
+                ], 403);
+            }
+            if ($actual->isDirty('tipo_id')) {
+                $this->exigirSinTratamientos($actual, 'No se puede cambiar el tipo de una variedad vinculada a un tratamiento. Puedes modificar su nombre conservando el tipo.');
+            }
+            $actual->save();
 
-        if ($cultivo->isClean()) {
             return response()->json([
-                'status' => 'info',
-                'message' => 'No hay cambios que actualizar.',
-            ], 200);
-        }
-        if (Gate::denies('update', $cultivo)) {
-            return response()->json([
-                'message' => 'No se puede modificar un cultivo que ya está plantado en un sector.',
-            ], 403);
-        }
-        $cultivo->save();
-
-        return response()->json([
-            'status' => 'success',
-            'data' => new CultivoResource($this->cultivosConDatos()->findOrFail($cultivo->getKey())),
-        ]);
+                'status' => 'success',
+                'data' => new CultivoResource($actual->load('tipo')->loadExists('sectores')),
+            ]);
+        }, attempts: 3);
     }
 
     public function delete($id)
@@ -105,9 +112,13 @@ class CultivoController extends Controller
             $cultivo = Cultivo::whereKey($id)->lockForUpdate()->firstOrFail();
             if ($cultivo->sectores()->exists()) {
                 throw new HttpResponseException(response()->json([
-                    'code' => 'CULTIVO_PLANTADO', 'message' => 'Desplanta todos sus sectores antes de eliminar la variedad.',
+                    'code' => 'CULTIVO_PLANTADO',
+                    'message' => $cultivo->tratamientos()->exists()
+                        ? 'La variedad está plantada y vinculada a un tratamiento. Aunque la desplantes, no podrás eliminarla.'
+                        : 'Desplanta todos sus sectores antes de eliminar la variedad.',
                 ], 409));
             }
+            $this->exigirSinTratamientos($cultivo, 'No se puede eliminar esta variedad porque está vinculada a un tratamiento, aunque esté finalizado.');
             $cultivo->delete();
 
             return $cultivo;
@@ -117,6 +128,16 @@ class CultivoController extends Controller
             'status' => 'success',
             'data' => $cultivo,
         ], 200);
+    }
+
+    /** Requiere el bloqueo exclusivo de la variedad, compartido en el alta de tratamientos. */
+    private function exigirSinTratamientos(Cultivo $cultivo, string $mensaje): void
+    {
+        if ($cultivo->tratamientos()->exists()) {
+            throw new HttpResponseException(response()->json([
+                'code' => 'CULTIVO_VINCULADO_A_TRATAMIENTO', 'message' => $mensaje,
+            ], 409));
+        }
     }
 
     public function plantarSector(PlantacionRequest $request, int $cultivoId, GestionarPlantacion $plantacion)

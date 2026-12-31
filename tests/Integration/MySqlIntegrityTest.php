@@ -6,6 +6,8 @@ use App\Models\Cultivo;
 use App\Models\Parcela;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\Tipo;
+use App\Models\Tratamiento;
 use App\Models\TratamientoVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -492,6 +494,76 @@ class MySqlIntegrityTest extends TestCase
                 'id' => $producto->id, 'unidad_base' => $editado ? $inicial : 'kg',
                 'presentacion' => $editado ? 'liquido' : null, 'uso' => $editado ? 'Edición' : null,
             ]);
+        }
+    }
+
+    public function test_variety_writes_observe_links_committed_while_waiting(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cultivo = Cultivo::factory()->create();
+        $tipo = Tipo::factory()->create();
+        $ruta = "/api/cultivos/{$cultivo->id}";
+        $tratamiento = Tratamiento::create(['tipo_id' => $cultivo->tipo_id, 'descripcion' => 'Concurrente', 'estado' => 1]);
+        $resultados = $this->runConcurrently($admin, 'cultivos', $cultivo->id, [
+            ['PUT', $ruta, ['nombre' => 'No guardar', 'tipo_id' => $tipo->id]],
+            ['DELETE', $ruta, []],
+        ], beforeRelease: fn () => $tratamiento->cultivos()->attach($cultivo));
+        $this->assertEstados([409, 409], $resultados);
+        foreach ($resultados as $resultado) {
+            $this->assertSame('CULTIVO_VINCULADO_A_TRATAMIENTO', $resultado['body']['code']);
+        }
+        $this->assertDatabaseHas('cultivos', $cultivo->only('id', 'nombre', 'tipo_id'));
+        $this->assertDatabaseHas('cultivo_tratamiento', ['cultivo_id' => $cultivo->id, 'tratamiento_id' => $tratamiento->id]);
+    }
+
+    public function test_type_delete_waits_for_varieties_and_cannot_cascade_a_new_link(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cultivo = Cultivo::factory()->create();
+        $hermano = Cultivo::factory()->create(['tipo_id' => $cultivo->tipo_id]);
+        $tratamiento = Tratamiento::create(['tipo_id' => $cultivo->tipo_id, 'descripcion' => 'Histórico', 'estado' => 2]);
+        $respuestas = $this->runConcurrently($admin, 'cultivos', $cultivo->id, [
+            ['DELETE', "/api/tipos/{$cultivo->tipo_id}", []],
+        ], beforeRelease: fn () => $tratamiento->cultivos()->attach($cultivo));
+        $this->assertEstados([409], $respuestas);
+        $this->assertSame('CULTIVO_VINCULADO_A_TRATAMIENTO', $respuestas[0]['body']['code']);
+        $this->assertModelExists($hermano);
+        $this->assertDatabaseHas('cultivo_tratamiento', ['cultivo_id' => $cultivo->id, 'tratamiento_id' => $tratamiento->id]);
+    }
+
+    public function test_treatment_creation_serializes_with_type_change_and_delete_without_partial_writes(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $producto = Producto::factory()->create(['estado' => true, 'unidad_base' => 'l']);
+        $tipo = Tipo::factory()->create();
+        foreach (['PUT', 'DELETE'] as $metodo) {
+            $cultivo = Cultivo::factory()->create();
+            $otro = Cultivo::factory()->create(['tipo_id' => $cultivo->tipo_id]);
+            $alta = ['tipo_id' => $cultivo->tipo_id, 'descripcion' => 'Alta simultánea', 'cultivos' => [$cultivo->id, $otro->id],
+                'productos' => [['producto_id' => $producto->id, 'dosis_por_litro' => '1.000001']]];
+            $cambio = ['nombre' => 'Otro tipo', 'tipo_id' => $tipo->id];
+            [$creacion, $edicion] = $this->runConcurrently($admin, 'cultivos', $cultivo->id, [
+                ['POST', '/api/v2/tratamientos', $alta],
+                [$metodo, "/api/cultivos/{$cultivo->id}", $metodo === 'PUT' ? $cambio : []],
+            ]);
+            if ($creacion['status'] === 201) {
+                $this->assertSame(409, $edicion['status']);
+                $this->assertSame('CULTIVO_VINCULADO_A_TRATAMIENTO', $edicion['body']['code']);
+                $this->assertDatabaseHas('cultivos', $cultivo->only('id', 'nombre', 'tipo_id'));
+                $tratamiento = Tratamiento::findOrFail($creacion['body']['data']['id']);
+                $this->assertEqualsCanonicalizing($alta['cultivos'], $tratamiento->cultivos()->pluck('cultivos.id')->all());
+                $this->assertSame(1, $tratamiento->versionesInventario()->count());
+            } else {
+                $this->assertSame(422, $creacion['status']);
+                $this->assertSame(200, $edicion['status']);
+                $this->assertDatabaseMissing('tratamientos', ['tipo_id' => $cultivo->tipo_id]);
+                $this->assertFalse($otro->tratamientos()->exists());
+                if ($metodo === 'PUT') {
+                    $this->assertDatabaseHas('cultivos', ['id' => $cultivo->id] + $cambio);
+                } else {
+                    $this->assertModelMissing($cultivo);
+                }
+            }
         }
     }
 

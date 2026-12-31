@@ -6,7 +6,9 @@ use App\Http\Requests\PaginationRequest;
 use App\Http\Requests\TipoRequest;
 use App\Http\Resources\TipoResource;
 use App\Models\Tipo;
+use App\Models\Tratamiento;
 use App\Traits\ApiResponser;
+use Illuminate\Support\Facades\DB;
 
 class TipoController extends Controller
 {
@@ -71,21 +73,28 @@ class TipoController extends Controller
 
     public function delete($id)
     {
-        // Buscar el tipo antes de eliminarlo
-        $tipo = Tipo::find($id);
+        return DB::transaction(function () use ($id) {
+            $tipo = Tipo::whereKey($id)->lockForUpdate()->first();
+            if (! $tipo) {
+                return $this->notFound('Tipo no encontrado.');
+            }
 
-        // Verificar si el tipo existe
-        if (! $tipo) {
-            return $this->notFound('Tipo no encontrado.');
-        }
+            // La cascada alcanza ambos extremos del vínculo, incluso si sus tipos ya no coinciden.
+            $cultivos = $tipo->cultivos()->orderBy('id')->lockForUpdate()->pluck('id');
+            if (DB::table('cultivo_tratamiento')->whereIn('cultivo_id', $cultivos)->exists()
+                || Tratamiento::where('tipo_id', $tipo->id)->has('cultivos')->exists()) {
+                return response()->json([
+                    'code' => 'CULTIVO_VINCULADO_A_TRATAMIENTO',
+                    'message' => 'No se puede eliminar el tipo porque se perderían vínculos entre variedades y tratamientos.',
+                ], 409);
+            }
 
-        // Eliminar el tipo
-        $tipo->delete();
+            $tipo->delete();
 
-        // Retornar la respuesta con el tipo eliminado
-        return response()->json([
-            'status' => 'success',
-            'data' => $tipo,
-        ], 200); // 200 OK
+            return response()->json([
+                'status' => 'success',
+                'data' => $tipo,
+            ]);
+        }, attempts: 3);
     }
 }
